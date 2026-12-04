@@ -1,4 +1,4 @@
-import { BlockAlign, OcrBlock, OcrPage, OcrTableCell } from './ocr.types';
+import { BlockAlign, Box, OcrBlock, OcrLine, OcrPage, OcrTableCell, OcrTextBlock } from './ocr.types';
 
 // Subset of Azure Document Intelligence "prebuilt-layout" analyzeResult (API 2024-11-30) that we read.
 // https://learn.microsoft.com/azure/ai-services/document-intelligence/prebuilt/layout
@@ -7,8 +7,12 @@ export interface AzureRegion { pageNumber: number; polygon?: number[] }
 export interface AzureAnalyzeResult {
   pages: Array<{
     pageNumber: number;
+    // Page size in `unit`: "pixel" for images, "inch" for PDFs
+    unit?: string;
     width?: number;
+    height?: number;
     words?: Array<{ content: string; confidence: number; span: AzureSpan }>;
+    lines?: Array<{ content: string; polygon?: number[]; spans: AzureSpan[] }>;
   }>;
   paragraphs?: Array<{ content: string; role?: string; spans: AzureSpan[]; boundingRegions?: AzureRegion[] }>;
   tables?: Array<{
@@ -88,16 +92,70 @@ function alignOf(x: { min: number; max: number } | null, box: { min: number; max
   return 'left';
 }
 
-export function azureLayoutToPages(result: AzureAnalyzeResult, pageOffset = 0): OcrPage[] {
-  const tables = result.tables ?? [];
-  const handwritten = handwrittenRanges(result);
-  const tableSpans = tables.flatMap((t) => t.spans);
-  const paragraphs = (result.paragraphs ?? []).filter(
-    (p) => !SKIPPED_ROLES.has(p.role ?? '') && !p.spans.some((s) => inside(s, tableSpans)),
-  );
+// ---------- geometry (engine-neutral boxes, spec scan-layout-fidelity §6) ----------
 
-  // Content box per page, from every paragraph's horizontal extent
-  const boxes = new Map<number, { min: number; max: number }>();
+type Range = { min: number; max: number };
+type Frame = { width: number; height: number };
+type Paragraph = NonNullable<AzureAnalyzeResult['paragraphs']>[number];
+type Table = NonNullable<AzureAnalyzeResult['tables']>[number];
+interface PageLine { line: OcrLine; spans: AzureSpan[] }
+
+const round4 = (n: number) => Math.round(n * 10_000) / 10_000 + 0; // + 0 turns -0 into 0
+
+// Page sizes in the result's own unit. Without both sides no box can be normalised, so geometry is skipped.
+function pageFrames(result: AzureAnalyzeResult): Map<number, Frame> {
+  const frames = new Map<number, Frame>();
+  for (const p of result.pages) {
+    if (p.width && p.height && p.width > 0 && p.height > 0) frames.set(p.pageNumber, { width: p.width, height: p.height });
+  }
+  return frames;
+}
+
+// Polygon (x/y pairs, clockwise from the text's top-left corner) -> box normalised to the page.
+// The angle uses raw units, where both axes share the same scale.
+export function toBox(polygon: number[] | undefined, frame: Frame | undefined): Box | undefined {
+  if (!frame || !polygon || polygon.length < 8) return undefined;
+  const xs = polygon.filter((_, i) => i % 2 === 0);
+  const ys = polygon.filter((_, i) => i % 2 === 1);
+  const angle = (Math.atan2(polygon[3] - polygon[1], polygon[2] - polygon[0]) * 180) / Math.PI;
+  return {
+    x0: round4(Math.min(...xs) / frame.width),
+    y0: round4(Math.min(...ys) / frame.height),
+    x1: round4(Math.max(...xs) / frame.width),
+    y1: round4(Math.max(...ys) / frame.height),
+    angle: Math.round(angle * 10) / 10 + 0,
+  };
+}
+
+// Text lines per page, with handwriting removed the same way as in paragraphs (a lone signature stroke disappears)
+function pageLines(result: AzureAnalyzeResult, frames: Map<number, Frame>, handwritten: AzureSpan[]) {
+  const byPage = new Map<number, PageLine[]>();
+  for (const pg of result.pages) {
+    const frame = frames.get(pg.pageNumber);
+    if (!frame) continue;
+    byPage.set(pg.pageNumber, (pg.lines ?? []).flatMap((l) => {
+      const text = cleanText(withoutHandwriting(l.content, l.spans, handwritten));
+      const box = toBox(l.polygon, frame);
+      return text && box ? [{ line: { text, box }, spans: l.spans }] : [];
+    }));
+  }
+  return byPage;
+}
+
+// ---------- blocks ----------
+
+interface Context {
+  handwritten: AzureSpan[];
+  frames: Map<number, Frame>;
+  lines: Map<number, PageLine[]>;
+  contentBoxes: Map<number, Range>;
+}
+
+type Placed = { page: number; offset: number; block: OcrBlock };
+
+// Content box per page, from every paragraph's horizontal extent
+function contentBoxes(paragraphs: Paragraph[]): Map<number, Range> {
+  const boxes = new Map<number, Range>();
   for (const p of paragraphs) {
     const r = p.boundingRegions?.[0];
     const x = xRange(r?.polygon);
@@ -105,39 +163,58 @@ export function azureLayoutToPages(result: AzureAnalyzeResult, pageOffset = 0): 
     const b = boxes.get(r.pageNumber);
     boxes.set(r.pageNumber, b ? { min: Math.min(b.min, x.min), max: Math.max(b.max, x.max) } : x);
   }
+  return boxes;
+}
 
-  type Placed = { page: number; offset: number; block: OcrBlock };
-  const placed: Placed[] = [];
-
-  for (const p of paragraphs) {
-    const text = cleanText(withoutHandwriting(p.content, p.spans, handwritten));
-    if (!text) continue;
-    const r = p.boundingRegions?.[0];
-    const page = r?.pageNumber ?? 1;
-    const kind = p.role === 'title' ? 'title' : p.role === 'sectionHeading' ? 'heading' : 'paragraph';
-    placed.push({
-      page,
-      offset: p.spans[0]?.offset ?? 0,
-      block: { kind, text, align: alignOf(xRange(r?.polygon), boxes.get(page) ?? null) },
-    });
+function textBlock(p: Paragraph, ctx: Context): Placed | null {
+  const text = cleanText(withoutHandwriting(p.content, p.spans, ctx.handwritten));
+  if (!text) return null;
+  const r = p.boundingRegions?.[0];
+  const page = r?.pageNumber ?? 1;
+  const kind = p.role === 'title' ? 'title' : p.role === 'sectionHeading' ? 'heading' : 'paragraph';
+  const block: OcrTextBlock = { kind, text, align: alignOf(xRange(r?.polygon), ctx.contentBoxes.get(page) ?? null) };
+  const box = toBox(r?.polygon, ctx.frames.get(page));
+  if (box) {
+    block.box = box;
+    // Lines are matched by text position, which stays exact on skewed scans where boxes overlap
+    block.lines = (ctx.lines.get(page) ?? []).filter((l) => l.spans.every((s) => inside(s, p.spans))).map((l) => l.line);
   }
+  return { page, offset: p.spans[0]?.offset ?? 0, block };
+}
 
-  for (const t of tables) {
-    const cells: OcrTableCell[] = t.cells.map((c) => ({
-      row: c.rowIndex,
-      col: c.columnIndex,
-      rowSpan: c.rowSpan ?? 1,
-      colSpan: c.columnSpan ?? 1,
-      header: c.kind === 'columnHeader',
-      text: cleanText(withoutHandwriting(c.content, c.spans, handwritten)),
-    }));
-    placed.push({
-      page: t.boundingRegions?.[0]?.pageNumber ?? 1,
-      offset: t.spans[0]?.offset ?? 0,
-      block: { kind: 'table', rows: t.rowCount, cols: t.columnCount, cells },
-    });
-  }
+function tableBlock(t: Table, ctx: Context): Placed {
+  const cells: OcrTableCell[] = t.cells.map((c) => ({
+    row: c.rowIndex,
+    col: c.columnIndex,
+    rowSpan: c.rowSpan ?? 1,
+    colSpan: c.columnSpan ?? 1,
+    header: c.kind === 'columnHeader',
+    text: cleanText(withoutHandwriting(c.content, c.spans, ctx.handwritten)),
+  }));
+  const r = t.boundingRegions?.[0];
+  const page = r?.pageNumber ?? 1;
+  const box = toBox(r?.polygon, ctx.frames.get(page));
+  return {
+    page,
+    offset: t.spans[0]?.offset ?? 0,
+    block: { kind: 'table', rows: t.rowCount, cols: t.columnCount, cells, ...(box ? { box } : {}) },
+  };
+}
 
+export function azureLayoutToPages(result: AzureAnalyzeResult, pageOffset = 0): OcrPage[] {
+  const tables = result.tables ?? [];
+  const handwritten = handwrittenRanges(result);
+  const tableSpans = tables.flatMap((t) => t.spans);
+  const paragraphs = (result.paragraphs ?? []).filter(
+    (p) => !SKIPPED_ROLES.has(p.role ?? '') && !p.spans.some((s) => inside(s, tableSpans)),
+  );
+  const frames = pageFrames(result);
+  const ctx: Context = { handwritten, frames, lines: pageLines(result, frames, handwritten), contentBoxes: contentBoxes(paragraphs) };
+
+  const placed: Placed[] = [
+    ...paragraphs.map((p) => textBlock(p, ctx)).filter((x): x is Placed => x !== null),
+    ...tables.map((t) => tableBlock(t, ctx)),
+  ];
   // Offsets follow Azure's reading order of the whole document
   placed.sort((a, b) => a.offset - b.offset);
 

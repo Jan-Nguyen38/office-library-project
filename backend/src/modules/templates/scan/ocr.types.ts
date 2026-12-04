@@ -12,9 +12,45 @@ export interface OcrTableCell {
   text: string;
 }
 
-export type OcrBlock =
-  | { kind: 'title' | 'heading' | 'paragraph'; text: string; align: BlockAlign }
-  | { kind: 'table'; rows: number; cols: number; cells: OcrTableCell[] };
+// Position on the page, normalised to 0..1 of the page width/height so rules don't depend on resolution or
+// units. angle: tilt of the text's top edge in degrees (0 = horizontal, positive = clockwise).
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  angle: number;
+}
+
+export interface OcrLine {
+  text: string;
+  box: Box;
+}
+
+// Geometry is optional: an engine that returns none still works, and layout rules then keep today's output
+export interface OcrTextBlock {
+  kind: 'title' | 'heading' | 'paragraph';
+  text: string;
+  align: BlockAlign;
+  box?: Box;
+  lines?: OcrLine[];
+}
+
+export interface OcrTableBlock {
+  kind: 'table';
+  rows: number;
+  cols: number;
+  cells: OcrTableCell[];
+  box?: Box;
+}
+
+export type OcrBlock = OcrTextBlock | OcrTableBlock;
+
+export const hasBox = <T extends OcrBlock>(block: T): block is T & { box: Box } => block.box !== undefined;
+
+// A text block whose position and lines are known, so geometry-based rules may apply to it
+export const hasGeometry = (block: OcrBlock): block is OcrTextBlock & { box: Box; lines: OcrLine[] } =>
+  block.kind !== 'table' && block.box !== undefined && !!block.lines?.length;
 
 export interface OcrWord {
   text: string;
