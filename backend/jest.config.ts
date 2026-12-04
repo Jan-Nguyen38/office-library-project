@@ -35,14 +35,19 @@ const config: Config = {
       },
     ],
   },
-  moduleNameMapper: pathsToModuleNameMapper(paths, { prefix: '<rootDir>/' }),
+  moduleNameMapper: {
+    ...pathsToModuleNameMapper(paths, { prefix: '<rootDir>/' }),
+    // sanitize-html requires the ESM-only htmlparser2; see test/helpers/node-environment.cjs
+    '^sanitize-html$': '<rootDir>/test/helpers/native-sanitize-html.cjs',
+  },
   collectCoverageFrom: [
     'src/**/*.(t|j)s',
     'libs/**/*.(t|j)s',
     'apps/**/*.(t|j)s',
   ],
   coverageDirectory: './coverage',
-  testEnvironment: 'node',
+  // Node environment that also preloads the real sanitize-html (same as test/jest-e2e.json)
+  testEnvironment: '<rootDir>/test/helpers/node-environment.cjs',
 };
 
 export default config;
