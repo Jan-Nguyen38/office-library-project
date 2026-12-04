@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { jest } from '@jest/globals';
 import { getModelToken } from '@nestjs/mongoose';
 import { JwtService } from '@nestjs/jwt';
 import { Model, Types } from 'mongoose';
@@ -20,6 +21,7 @@ import {
   MAX_SESSIONS_PER_USER,
   REFRESH_PER_FAMILY_PER_MIN,
 } from '../src/modules/users/refresh-tokens.service';
+import { UsersService } from '../src/modules/users/users.service';
 
 describe('Authentication and authorization (e2e)', () => {
   let server: any;
@@ -28,6 +30,7 @@ describe('Authentication and authorization (e2e)', () => {
   let users: Model<User>;
   let tokens: Model<RefreshToken>;
   let docs: Model<UserDoc>;
+  let usersService: UsersService;
 
   beforeAll(async () => {
     const t = await createTestApp();
@@ -37,6 +40,7 @@ describe('Authentication and authorization (e2e)', () => {
     users = t.app.get(getModelToken(User.name));
     tokens = t.app.get(getModelToken(RefreshToken.name));
     docs = t.app.get(getModelToken(UserDoc.name));
+    usersService = t.app.get(UsersService);
   });
 
   afterAll(async () => {
@@ -182,6 +186,18 @@ describe('Authentication and authorization (e2e)', () => {
       const s = await signIn(server, google, identity('dup@acme.test', { sub: 'a-different-sub' }));
       expect(s.callback.headers.location).toBe(`${FRONTEND_URL}/login?error=conflict`);
       expect(await users.countDocuments({ email: 'dup@acme.test' })).toBe(1);
+    });
+
+    it('redirects to /login?error=server when sign-in fails unexpectedly (e.g. database down)', async () => {
+      const spy = jest.spyOn(usersService, 'findByProvider').mockRejectedValueOnce(new Error('database down') as never);
+      try {
+        const s = await signIn(server, google, identity('dbdown@acme.test'));
+        expect(s.callback.headers.location).toBe(`${FRONTEND_URL}/login?error=server`);
+        expect(s.access).toBeUndefined();
+        expect(s.refresh).toBeUndefined();
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 
