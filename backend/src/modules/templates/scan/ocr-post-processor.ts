@@ -1,4 +1,4 @@
-import { removeAccents } from '../../../helpers/utils';
+import { removeAccents } from '../../../common/utils/text';
 import { OcrBlock, OcrPage } from './ocr.types';
 
 export interface ScanDraftContent {

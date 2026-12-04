@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import type { Request } from 'express';
 import { hashToken } from '../../users/refresh-tokens.service';
-import { FixedWindow } from '../../../core/fixed-window';
+import { FixedWindow } from '../../../common/rate-limit/fixed-window';
 import {
   LOGIN_LIMIT_PER_MIN,
   REFRESH_COOKIE,

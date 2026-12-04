@@ -19,7 +19,8 @@ import {
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { IsNotEmpty, IsString } from 'class-validator';
 import type { Response } from 'express';
-import { CurrentUser, Roles } from '../../../decorator/customize';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { Roles } from '../../auth/decorators/roles.decorator';
 import type { AuthUser } from '../../users/schemas/user.schema';
 import { UploadTemplateDto } from '../dto/upload-template.dto';
 import type { UploadedFile } from '../templates.service';

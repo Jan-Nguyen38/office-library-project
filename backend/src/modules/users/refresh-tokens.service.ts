@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { REFRESH_TTL_MS } from './users.constants';
-import { FixedWindow } from '../../core/fixed-window';
+import { FixedWindow } from '../../common/rate-limit/fixed-window';
 import { LeanRefreshToken, RefreshTokenRepository } from './repositories/refresh-token.repository';
 
 // A token replaced less than this long ago is still honoured (parallel requests, two tabs)

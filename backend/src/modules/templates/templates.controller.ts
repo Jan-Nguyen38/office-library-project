@@ -5,7 +5,7 @@ import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import { UploadTemplateDto } from './dto/upload-template.dto';
 import { Query } from '@nestjs/common';
-import { Roles } from '../../decorator/customize';
+import { Roles } from '../auth/decorators/roles.decorator';
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 

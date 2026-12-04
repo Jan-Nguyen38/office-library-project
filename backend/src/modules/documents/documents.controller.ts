@@ -3,7 +3,8 @@ import { DocumentsService } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import type { Response } from 'express';
-import { CurrentUser, Public } from '../../decorator/customize';
+import { Public } from '../../common/decorators/public.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthUser } from '../users/schemas/user.schema';
 
 // Every route except the public share link works only on the caller's own documents

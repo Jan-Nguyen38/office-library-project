@@ -22,6 +22,17 @@ class EnvironmentVariables {
   // A share, not a percentage: "70" would otherwise be silently replaced by the default
   @IsOptional() @Matches(/^(0(\.\d+)?|1(\.0+)?)$/, { message: 'OCR_LOW_CONFIDENCE must be between 0 and 1, e.g. 0.7' })
   OCR_LOW_CONFIDENCE?: string;
+
+  // Optional runtime settings (read in main.ts / configure-app.ts)
+  @IsOptional() @Matches(/^\d{1,5}$/, { message: 'PORT must be a port number' }) PORT?: string;
+  // Express "trust proxy" value: true/false, a hop count, "loopback", or a list of addresses
+  @IsOptional() @IsString() TRUST_PROXY?: string;
+  // Resolver for mongodb+srv:// lookups: empty = 1.1.1.1, "system" = OS resolver, or "a, b" (see config/dns.ts)
+  @IsOptional()
+  @Matches(/^\s*(system|[0-9a-fA-F.:]+(\s*,\s*[0-9a-fA-F.:]+)*)?\s*$/i, {
+    message: 'DNS_SERVERS must be "system" or a comma-separated list of IP addresses',
+  })
+  DNS_SERVERS?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

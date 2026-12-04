@@ -6,7 +6,8 @@ import { AuthCookiesService } from './auth-cookies.service';
 import { ACCESS_TTL_SEC, CallbackError, OAUTH_TX_COOKIE, REFRESH_COOKIE } from './auth.constants';
 import type { CallbackQuery } from './utils/oauth-tx';
 import type { ClientMeta } from '../users/refresh-tokens.service';
-import { CurrentUser, Public } from '../../decorator/customize';
+import { Public } from '../../common/decorators/public.decorator';
+import { CurrentUser } from './decorators/current-user.decorator';
 import type { AuthUser } from '../users/schemas/user.schema';
 import { LoginRateLimitGuard, RefreshRateLimitGuard } from './guards/rate-limit.guard';
 

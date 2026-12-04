@@ -6,7 +6,7 @@ import { isValidObjectId, Model } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import { TemplatesService } from '../templates/templates.service';
 import { randomUUID } from 'crypto';
-import { sanitizeContent } from '../../helpers/sanitize';
+import { sanitizeContent } from '../../common/utils/sanitize-html';
 import HTMLtoDOCX from 'html-to-docx';
 
 @Injectable()

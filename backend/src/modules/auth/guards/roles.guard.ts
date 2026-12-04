@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import { ROLES_KEY } from '../../../decorator/customize';
+import { ROLES_KEY } from '../decorators/roles.decorator';
 import type { Role } from '../../users/schemas/user.schema';
 
 @Injectable()

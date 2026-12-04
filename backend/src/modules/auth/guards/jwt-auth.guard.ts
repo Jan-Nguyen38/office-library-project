@@ -1,7 +1,7 @@
 import { ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
-import { IS_PUBLIC_KEY } from '../../../decorator/customize';
+import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
 
 // Global: every route needs a valid access token unless marked @Public()
 @Injectable()
