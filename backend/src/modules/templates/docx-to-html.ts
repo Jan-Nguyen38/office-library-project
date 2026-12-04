@@ -1,4 +1,5 @@
 import * as mammoth from 'mammoth';
+import { docxLayoutTables } from '../../common/utils/docx';
 
 // Mammoth drops Word paragraph alignment. We prefix each aligned paragraph with an invisible
 // marker run, then turn the marker into a text-align style on the block that contains it.
@@ -33,12 +34,20 @@ function applyAlignment(html: string) {
     .replace(new RegExp(`${MARK_START}\\w+${MARK_END}`, 'g'), '');
 }
 
-// HTML of a .docx template as the editor shows it (alignment and underline kept)
+// Mammoth drops table borders: Word tables with nil borders (written by htmlToDocx for <table class="layout">)
+// get the class back, matched by position since both list tables in document order
+function markLayoutTables(html: string, layout: boolean[]): string {
+  if (!layout.includes(true)) return html;
+  let k = 0;
+  return html.replace(/<table\b([^>]*)>/g, (tag: string, attrs: string) => (layout[k++] ? `<table class="layout"${attrs}>` : tag));
+}
+
+// HTML of a .docx template as the editor shows it (alignment, underline and borderless layout tables kept)
 export async function docxToHtml(buffer: Buffer): Promise<string> {
   const content = await mammoth.convertToHtml({ buffer }, {
     transformDocument: markAlignment as never,
     // Mammoth ignores underline unless mapped (e.g. "Độc lập - Tự do - Hạnh phúc")
     styleMap: ['u => u'],
   });
-  return applyAlignment(content.value);
+  return markLayoutTables(applyAlignment(content.value), await docxLayoutTables(buffer));
 }

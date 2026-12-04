@@ -7,7 +7,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { TemplatesService } from '../templates/templates.service';
 import { randomUUID } from 'crypto';
 import { sanitizeContent } from '../../common/utils/sanitize-html';
-import HTMLtoDOCX from 'html-to-docx';
+import { htmlToDocx } from '../../common/utils/docx';
 
 @Injectable()
 export class DocumentsService implements OnApplicationBootstrap {
@@ -65,7 +65,7 @@ export class DocumentsService implements OnApplicationBootstrap {
 
   async buildDocs(id: string, ownerId: string) {
     const doc = await this.findOne(id, ownerId);
-    const buffer: Buffer = await HTMLtoDOCX(doc.content || '<p></p>', null, {
+    const buffer = await htmlToDocx(doc.content || '<p></p>', {
       font:'Times New Roman',
       fontSize: 26,
     });

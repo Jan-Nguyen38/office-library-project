@@ -14,9 +14,9 @@ import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'fs/promises';
 import { join } from 'path';
-import HTMLtoDOCX from 'html-to-docx';
 import { PDFDocument } from 'pdf-lib';
 import { sanitizeContent } from '../../../common/utils/sanitize-html';
+import { htmlToDocx } from '../../../common/utils/docx';
 import { sniffFile, utf8FileName } from '../../../common/utils/file-type';
 import { FixedWindow } from '../../../common/rate-limit/fixed-window';
 import { TemplatesService, UploadedFile } from '../templates.service';
@@ -152,7 +152,7 @@ export class ScanDraftsService implements OnModuleInit, OnModuleDestroy {
     const clean = sanitizeContent(html);
     if (!/[\p{L}\p{N}]/u.test(clean.replace(/<[^>]+>/g, ''))) throw new BadRequestException('Bản nháp chưa có nội dung');
 
-    const docx: Buffer = await HTMLtoDOCX(clean, null, { font: 'Times New Roman', fontSize: 26 });
+    const docx = await htmlToDocx(clean, { font: 'Times New Roman', fontSize: 26 });
     // A scanned image is a fair default thumbnail; a PDF has no rendered page to use
     const thumb = thumbnail ?? (meta.mimeType.startsWith('image/')
       ? { originalname: `scan${meta.ext}`, mimetype: meta.mimeType, buffer: await readFile(join(this.dir(id), `source${meta.ext}`)) }
