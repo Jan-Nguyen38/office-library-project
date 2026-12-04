@@ -164,6 +164,16 @@ export function dropStampLines(blocks: OcrBlock[]): { blocks: OcrBlock[]; droppe
   return { blocks: kept, dropped };
 }
 
+// FR-L2: alignment of a block whose lines are kept apart, by majority of the lines whose alignment can be told
+// (full-width lines abstain). Null when the block is one run or no line decides: the caller keeps its own value.
+export function lineMajorityAlign(block: OcrBlock, range: Range | null): BlockAlign | null {
+  if (!range || !keptLines(block, range) || !hasGeometry(block)) return null;
+  const votes = block.lines.flatMap((l) => alignOrNull(xOf(l), range) ?? []);
+  if (!votes.length) return null;
+  const count = (a: BlockAlign) => votes.filter((v) => v === a).length;
+  return votes.reduce((best, v) => (count(v) > count(best) ? v : best), votes[0]);
+}
+
 // FR-L1: the line texts to keep as separate lines (joined with <br>), or null to render the block as one run
 export function keptLines(block: OcrBlock, content: Range | null): string[] | null {
   if (!content || !hasGeometry(block) || block.lines.length < 2) return null;

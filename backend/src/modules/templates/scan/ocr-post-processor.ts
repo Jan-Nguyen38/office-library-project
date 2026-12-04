@@ -1,4 +1,5 @@
-import { contentRange, dropStampLines, keptLines, Range, splitMerged } from './layout-rules';
+import { alignOf, contentRange, dropStampLines, keptLines, lineMajorityAlign, Range, splitMerged } from './layout-rules';
+import { Item, LayoutTable, withLayoutTables } from './layout-table';
 import { OcrBlock, OcrPage, OcrTableBlock } from './ocr.types';
 import { isMotto, isNationalName } from './vn-admin';
 
@@ -127,8 +128,10 @@ interface Context {
   total: number;
   // The engine marked a title on this page, so ALL-CAPS lines are section headings, not the title
   pageHasTitle: boolean;
-  // Horizontal extent of the page's text (null when the engine gave no geometry)
+  // Horizontal extent of the page's text (null when the engine gave no geometry); a column inside a layout table
   content: Range | null;
+  // Inside a layout-table cell: header columns (agency name, signature title) are never the document title
+  inCell?: boolean;
 }
 
 function tableHtml(block: OcrTableBlock, namer: BlankNamer): string {
@@ -154,17 +157,34 @@ function blockHtml(block: OcrBlock, ctx: Context, namer: BlankNamer): string {
   const runs = keptLines(block, ctx.content)?.map(cleanOcr) ?? [text];
   if (isNationalName(text) || isMotto(text)) return `<p style="text-align: center">${runs.map(nationalLine).join('<br>')}</p>`;
   const inner = runs.map((r) => withBlanks(r, namer)).join('<br>');
+  // FR-L2: a block whose lines stay apart takes the alignment most of its lines have
+  const align = lineMajorityAlign(block, ctx.content) ?? block.align;
 
   // Alignment comes from where the text sits on the page: form titles are centred there, CV names are not
-  const caps = looksLikeTitle(text) && block.align !== 'right';
+  const caps = looksLikeTitle(text) && align !== 'right';
   const nearTop = ctx.position < Math.max(3, ctx.total * 0.4);
-  if (block.kind === 'title' || (caps && nearTop && !ctx.pageHasTitle)) {
-    return `<h2${alignAttr(block.align)}>${inner}</h2>`;
+  if (block.kind === 'title' || (caps && nearTop && !ctx.pageHasTitle && !ctx.inCell)) {
+    return `<h2${alignAttr(align)}>${inner}</h2>`;
   }
   if (block.kind === 'heading' || (caps && text.length <= 60)) {
-    return `<h3${alignAttr(block.align)}>${inner}</h3>`;
+    return `<h3${alignAttr(align)}>${inner}</h3>`;
   }
-  return `<p${alignAttr(block.align)}>${inner}</p>`;
+  return `<p${alignAttr(align)}>${inner}</p>`;
+}
+
+// FR-L2: borderless table; each cell measures alignment and line wrapping against its own column
+function layoutTableHtml(table: LayoutTable, ctx: Context, namer: BlankNamer): string {
+  const rows = table.rows.map((row) => {
+    const cells = row.map((b, k) => {
+      const column = table.columns[k];
+      const html = b
+        ? blockHtml({ ...b, align: alignOf({ min: b.box.x0, max: b.box.x1 }, column) }, { ...ctx, content: column, inCell: true }, namer)
+        : '<p></p>';
+      return `<td colwidth="${table.widths[k]}">${html}</td>`;
+    });
+    return `<tr>${cells.join('')}</tr>`;
+  });
+  return `<table class="layout"><tbody>${rows.join('')}</tbody></table>`;
 }
 
 const bulletText = (b: OcrBlock) => (b.kind === 'paragraph' && BULLET_RE.test(b.text) ? b.text.replace(BULLET_RE, '') : null);
@@ -183,15 +203,22 @@ function pageHtml(page: OcrPage, namer: BlankNamer, dropped: string[]): string[]
   dropped.push(...clean.dropped);
   const content = contentRange(clean.blocks);
   // Blocks the engine merged from several paragraphs are split (FR-L1); parts keep the block's position
-  const placed = clean.blocks.flatMap((b, i) => splitMerged(b, content).map((part) => ({ part, i })));
-  placed.forEach(({ part: b, i }) => {
+  const split: Item<OcrBlock>[] = clean.blocks.flatMap((b, i) => splitMerged(b, content).map((item) => ({ item, i })));
+  // Side-by-side blocks become layout tables (FR-L2)
+  withLayoutTables(split, content).forEach(({ item: b, i }) => {
+    const ctx = { position: i, total: clean.blocks.length, pageHasTitle, content };
+    if (b.kind === 'layout') {
+      flush();
+      parts.push(layoutTableHtml(b, ctx, namer));
+      return;
+    }
     const item = bulletText(b);
     if (item !== null) {
       list.push(`<li><p>${withBlanks(cleanOcr(item), namer)}</p></li>`);
       return;
     }
     flush();
-    const html = blockHtml(b, { position: i, total: clean.blocks.length, pageHasTitle, content }, namer);
+    const html = blockHtml(b, ctx, namer);
     if (html) parts.push(html);
   });
   flush();

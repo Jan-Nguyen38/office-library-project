@@ -18,6 +18,8 @@ const OPTIONS: sanitizeHtml.IOptions = {
     td: ['colspan', 'rowspan', 'colwidth', 'style'],
     '*': ['style'],
   },
+  // Borderless layout tables made from scans (side-by-side header, field grids); any other class is removed
+  allowedClasses: { table: ['layout'] },
   allowedSchemes: ['http', 'https', 'mailto'],
   allowedStyles: {
     '*': { 'text-align': [/^(left|right|center|justify)$/] },
