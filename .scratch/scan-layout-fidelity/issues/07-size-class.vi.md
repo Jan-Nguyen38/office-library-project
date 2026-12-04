@@ -14,3 +14,5 @@ Phân loại chiều cao dòng trung vị của mỗi khối so với chữ thâ
 - `npm run typecheck`, `npm run build`, `npm test`, `npm run test:e2e` đều pass.
 
 ## Comments
+
+**2026-12-04 (từ ticket 03):** chiều cao khung bao thô của dòng quá nhiễu cho FR-L5 như đang viết: các dòng cùng cỡ chữ chênh nhau tới 1,17 lần trên bản render sạch (chữ hoa có dấu chồng) và tới 1,68 lần trên bản scan nghiêng. Cần đo chiều cao vuông góc với góc nghiêng của chữ (từ hai cạnh bên của polygon) và so giữa các dòng cùng kiểu hoa/thường trước khi áp ngưỡng 1,15 / 1,4; kiểm tra lại các ngưỡng trên corpus.

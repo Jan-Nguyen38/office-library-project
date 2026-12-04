@@ -110,7 +110,12 @@ Mỗi mẫu có một file `expected.json`: danh sách khối theo thứ tự, m
 
 ## 5. Yêu cầu chức năng
 
-- **FR-L1. Xuống dòng.** Khối có các dòng căn giữa hoặc căn phải (hoặc là tiêu đề, phần đầu giấy, khối ký tên) giữ xuống dòng bằng `<br>`. Đoạn văn thân bài vẫn nối dòng như hiện tại. Ranh giới dòng lấy từ `pages[].lines`, ghép với paragraph theo span.
+- **FR-L1. Xuống dòng** (cài đặt trong `scan/layout-rules.ts`, ticket 03). Ranh giới dòng lấy từ `pages[].lines`, ghép với paragraph theo span. Chỉ áp dụng cho khối có toạ độ và có chữ của các dòng ghép lại khớp với chữ của khối; nếu không, giữ kết quả như hiện tại.
+  - **Tách khối bị gộp trước.** Engine đôi khi gộp hai đoạn (tiêu đề với phụ đề, đề mục với dòng ngày tháng căn phải). Một khối mới bắt đầu giữa hai dòng khi (a) căn lề của chúng khác nhau (cả hai đều xác định được; dòng rộng quá 85% vùng nội dung thì không xác định căn lề), hoặc (b) trong khối được đánh dấu `title`/`heading`, một dòng IN HOA được nối tiếp bằng một dòng không in hoa. Quốc hiệu và tiêu ngữ không bao giờ bị tách rời. Các phần sau phần đầu trở thành đoạn thường; căn lề của chúng được đo trên chính các dòng của chúng.
+  - **Rồi mới ngắt hoặc nối dòng.** Một khối là *đoạn tự xuống dòng* khi mọi dòng thẳng mép trái (±2% chiều rộng vùng nội dung) và mọi dòng trừ dòng cuối chạm tới trong khoảng 15% so với mép phải vùng nội dung; khối này được nối dòng như hiện tại. Mọi khối nhiều dòng khác giữ các dòng bằng `<br>`.
+  - Quốc hiệu và tiêu ngữ trong cùng một khối được xuất thành `<strong>…</strong><br><strong><u>…</u></strong>`, giống các mẫu gốc.
+  - Vùng nội dung tính cả bảng (không tính bảng thì một tiêu đề căn giữa có thể là dòng rộng nhất và bị coi là căn phải).
+  - **Không dùng chiều cao dòng** (bản nháp đầu được duyệt tách khi tỉ lệ chiều cao ≥ 1,15). Đo trên corpus: các dòng cùng cỡ chữ chênh nhau tới 1,17 lần trên bản render sạch (chữ hoa có dấu chồng so với chữ thường), và tới 1,68 lần trên bản scan nghiêng (khung bao theo trục của một dòng nghiêng cao lên theo độ dài dòng), trùng với khoảng chênh của tiêu đề 16pt trên chữ 13pt (1,17–1,25 lần). Luật chiều cao đã tách nhầm quốc hiệu khỏi tiêu ngữ ở `don-xin-nghi-phep`.
 - **FR-L2. Hàng và cột.**
   - Các khối được gom thành một hàng khi phần chiều cao của chúng chồng lên nhau ít nhất 50% chiều cao của khối thấp hơn.
   - Một hàng chỉ thành bảng bố cục khi có từ 2 khối trở lên, cách nhau một khoảng ngang ít nhất 5% chiều rộng vùng nội dung, và không khối nào rộng quá 60% chiều rộng đó.
@@ -120,7 +125,7 @@ Mỗi mẫu có một file `expected.json`: danh sách khối theo thứ tự, m
   - Phần đầu giấy: khối cơ quan nằm ngang hàng với quốc hiệu thành cột 1, quốc hiệu và tiêu ngữ thành cột 2, cả hai căn giữa.
   - Khối ký tên: các dòng bắt đầu bằng `TL.`, `KT.`, `Q.`, `TM.` hoặc chức danh viết hoa, nằm dưới đoạn thân bài cuối cùng, ở nửa phải trang, được đưa vào cột phải của một bảng bố cục 2 cột, căn giữa.
 - **FR-L4. Chữ con dấu.** Bỏ một dòng khi (a) đường chân chữ xoay quá 10° so với góc chữ chủ đạo của trang, hoặc (b) dòng đó đè lên khung của một dòng khác quá 30% diện tích của chính nó và chiều cao chênh với dòng bị đè quá 25%. Chữ bị bỏ được liệt kê trong kết quả nháp (`droppedText`) để màn hình duyệt hiển thị; không bao giờ mất âm thầm.
-- **FR-L5. Loại cỡ chữ tương đối.** Chiều cao dòng trung vị của mỗi khối được so với chiều cao dòng trung vị của thân bài trên trang: `< 0.9` nhỏ hơn, `0.9–1.15` thân bài, `1.15–1.4` lớn hơn, `> 1.4` lớn nhất. `largest` → `<h1>`, `larger` → `<h2>`, còn lại theo luật hiện tại. Nếu engine trả về vai trò `title`/`sectionHeading` thì vai trò đó vẫn được ưu tiên khi chọn thẻ.
+- **FR-L5. Loại cỡ chữ tương đối.** Chiều cao dòng trung vị của mỗi khối được so với chiều cao dòng trung vị của thân bài trên trang: `< 0.9` nhỏ hơn, `0.9–1.15` thân bài, `1.15–1.4` lớn hơn, `> 1.4` lớn nhất. `largest` → `<h1>`, `larger` → `<h2>`, còn lại theo luật hiện tại. Nếu engine trả về vai trò `title`/`sectionHeading` thì vai trò đó vẫn được ưu tiên khi chọn thẻ. **Ghi chú từ ticket 03:** chiều cao khung bao thô quá nhiễu cho các ngưỡng này (xem FR-L1); ticket 07 phải đo một chiều cao ổn định hơn trước (vuông góc với góc nghiêng của chữ, so giữa các dòng cùng kiểu hoa/thường) rồi kiểm tra lại ngưỡng trên corpus.
 
 ## 6. Thay đổi mô hình dữ liệu (không phụ thuộc engine)
 

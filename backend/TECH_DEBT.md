@@ -15,7 +15,7 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 | `auth` | ✅ Done | 2026-12-04 | See details below |
 | `common` layer (shared infrastructure) | ✅ Done | 2026-12-04 | See details below |
 | `documents` | ⏳ Not started | | |
-| `templates` (including `scan/`) | 🚧 In progress | 2026-12-04 | Scan layout fidelity: tickets 01–02 done, see below |
+| `templates` (including `scan/`) | 🚧 In progress | 2026-12-04 | Scan layout fidelity: tickets 01–03 done, see below |
 
 ## ✅ `users` (done 2026-12-04)
 
@@ -82,7 +82,8 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 |---|---|---|
 | 01 Corpus harness and baseline | ✅ Done | 2026-12-04 |
 | 02 Engine-neutral geometry | ✅ Done | 2026-12-04 |
-| 03–07 Layout rules (line breaks, stamp filter, layout table, admin patterns, size class) | ⏳ Not started | |
+| 03 FR-L1 line breaks | ✅ Done | 2026-12-04 |
+| 04–07 Layout rules (stamp filter, layout table, admin patterns, size class) | ⏳ Not started | |
 | 08 Blanks from a filled form (opt-in, later) | ⏳ Not started | |
 
 **Ticket 01 done**

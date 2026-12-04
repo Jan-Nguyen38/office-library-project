@@ -14,3 +14,5 @@ Classify each block's median line height against the page's body text (smaller/b
 - `npm run typecheck`, `npm run build`, `npm test`, `npm run test:e2e` pass.
 
 ## Comments
+
+**2026-12-04 (from ticket 03):** raw line box heights are too noisy for FR-L5 as written: same-size lines differ by up to 1.17× on clean renders (capitals with stacked diacritics) and up to 1.68× on skewed scans. Measure the height perpendicular to the text angle (from the polygon's side edges) and compare lines of the same case before applying the 1.15 / 1.4 thresholds; re-check them on the corpus.

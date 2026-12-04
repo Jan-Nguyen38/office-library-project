@@ -110,7 +110,12 @@ Each sample has an `expected.json`: an ordered list of blocks identified by a sh
 
 ## 5. Functional requirements
 
-- **FR-L1. Line breaks.** A block whose lines are centred or right-aligned (or that is a title, header or signature block) keeps its line breaks as `<br>`. Body paragraphs are still joined as today. Line boundaries come from `pages[].lines`, matched to paragraphs by span.
+- **FR-L1. Line breaks** (implemented in `scan/layout-rules.ts`, ticket 03). Line boundaries come from `pages[].lines`, matched to paragraphs by span. Applies only to blocks with geometry whose line texts spell the block's text; otherwise today's output is kept.
+  - **Split merged blocks first.** The engine sometimes merges two paragraphs (a title and its subtitle, a heading and a right-aligned date). A new block starts between two lines when (a) their alignments differ (both determinable; a line wider than 85% of the content has no alignment), or (b) in a block marked `title`/`heading`, a line in capitals is followed by one that is not. The national name and the motto are never split apart. Parts after the first become paragraphs; their alignment is measured on their own lines.
+  - **Then break or join.** A block is a *wrapped paragraph* when all its lines share the left edge (±2% of the content width) and every line but the last reaches within 15% of the content's right edge; it is joined as today. Any other multi-line block keeps its lines as `<br>`.
+  - National name and motto in one block render as `<strong>…</strong><br><strong><u>…</u></strong>`, like the source templates.
+  - The content box includes tables (without them a centred title could be the widest text and look right-aligned).
+  - **Line height is not used** (the approved first draft split at a ≥ 1.15 height ratio). Measured on the corpus: same-size lines differ by up to 1.17× on clean renders (capitals with stacked diacritics vs lower case), and up to 1.68× on skewed scans (the axis-aligned box of a tilted line grows with its width), which overlaps a 16pt title over 13pt text (1.17–1.25×). The height rule split the national name from the motto in `don-xin-nghi-phep`.
 - **FR-L2. Rows and columns.**
   - Blocks are grouped into rows when their vertical extents overlap by at least 50% of the smaller block's height.
   - A row becomes a layout table only when it has 2 or more blocks separated by a horizontal gap of at least 5% of the content-box width, and none of its blocks spans more than 60% of that width.
@@ -120,7 +125,7 @@ Each sample has an `expected.json`: an ordered list of blocks identified by a sh
   - Header: the agency block level with the national name becomes column 1, the national name and motto column 2, both centred.
   - Signature block: lines starting with `TL.`, `KT.`, `Q.`, `TM.` or a title in capitals below the last body paragraph, in the right half of the page, go into the right column of a two-column layout table, centred.
 - **FR-L4. Stamp text.** Drop a line when either (a) its baseline is rotated more than 10° from the page's dominant text angle, or (b) it overlaps another line's box by more than 30% of its own area and its height differs from the overlapped line's by more than 25%. Dropped text is listed in the draft result (`droppedText`) so the review screen can show it; it is never silently lost.
-- **FR-L5. Relative size class.** Each block's median line height is compared with the page's median body line height: `< 0.9` smaller, `0.9–1.15` body, `1.15–1.4` larger, `> 1.4` largest. `largest` → `<h1>`, `larger` → `<h2>`, otherwise today's rules. Tag choice from the engine's `title`/`sectionHeading` roles still wins when present.
+- **FR-L5. Relative size class.** Each block's median line height is compared with the page's median body line height: `< 0.9` smaller, `0.9–1.15` body, `1.15–1.4` larger, `> 1.4` largest. `largest` → `<h1>`, `larger` → `<h2>`, otherwise today's rules. Tag choice from the engine's `title`/`sectionHeading` roles still wins when present. **Note from ticket 03:** raw box heights are too noisy for these thresholds (see FR-L1); ticket 07 must first measure a sturdier height (perpendicular to the text angle, compared between lines of the same case) and re-check the thresholds on the corpus.
 
 ## 6. Data model changes (engine-neutral)
 
