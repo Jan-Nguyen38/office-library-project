@@ -127,3 +127,12 @@ body {
 @media (max-width: 640px) {
   .site-nav .user-name { display: none; }
 }
+
+/* Scan review: words OCR was unsure about (decoration only, never saved) */
+.ocr-low {
+  background: #FDECEA;
+  text-decoration: underline wavy #C2410C;
+  text-underline-offset: 3px;
+  border-radius: 2px;
+}
+.scan-review .paper { margin: 0; min-height: 0; padding: 16mm 14mm 16mm 18mm; }

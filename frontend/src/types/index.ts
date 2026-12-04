@@ -30,3 +30,20 @@ export interface IMe {
   avatarUrl: string;
   role: 'user' | 'admin';
 }
+// GET /templates/scan/:draftId (template from a scanned PDF/image)
+export interface IScanDraft {
+  draftId: string;
+  fileName: string;
+  mimeType: string;
+  pageCount: number;
+  processedPages: number;
+  status: 'processing' | 'ready' | 'failed';
+  createdAt: string;
+  error?: string;
+  result?: {
+    html: string;
+    lowConfidenceWords: string[];
+    lowConfidenceCount: number;
+    suggestedBlanks: string[];
+  };
+}
