@@ -1,10 +1,9 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Types } from 'mongoose';
 import { createHash, randomBytes, randomUUID } from 'crypto';
-import { RefreshToken } from './schemas/refresh-token.schema';
 import { REFRESH_TTL_MS } from '../auth/cookies';
 import { FixedWindow } from '../../core/fixed-window';
+import { LeanRefreshToken, RefreshTokenRepository } from './repositories/refresh-token.repository';
 
 // A token replaced less than this long ago is still honoured (parallel requests, two tabs)
 export const REUSE_GRACE_MS = 30_000;
@@ -20,7 +19,10 @@ export interface ClientMeta {
 }
 
 type RotateOk = { ok: true; userId: string; familyId: string; token: string };
-export type RotateResult = RotateOk | { ok: false; reason: 'unknown' | 'expired' | 'reuse' | 'rate_limited' };
+type RotateFail = { ok: false; reason: 'unknown' | 'expired' | 'reuse' | 'rate_limited' };
+export type RotateResult = RotateOk | RotateFail;
+
+const fail = (reason: RotateFail['reason']): RotateFail => ({ ok: false, reason });
 
 // Refresh tokens are 256-bit random values, so a fast SHA-256 is enough: there is nothing to brute-force
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -41,24 +43,24 @@ export class RefreshTokensService implements OnModuleInit {
   private readonly recent = new Map<string, { result: RotateOk; until: number }>();
   private readonly familyLimit = new FixedWindow(REFRESH_PER_FAMILY_PER_MIN);
 
-  constructor(@InjectModel(RefreshToken.name) private readonly model: Model<RefreshToken>) {}
+  constructor(private readonly tokens: RefreshTokenRepository) {}
 
-  // Rows revoked by older versions (which marked instead of deleting) serve no purpose any more
   async onModuleInit() {
-    const { deletedCount } = await this.model.deleteMany({ revokedAt: { $ne: null } });
+    const deletedCount = await this.tokens.deleteLegacyRevoked();
     if (deletedCount) this.logger.log(`Removed ${deletedCount} revoked refresh tokens`);
   }
 
   // A new sign-in: a new family, then enforce the per-user session cap
   async startSession(userId: string | Types.ObjectId, meta: ClientMeta = {}) {
     const issued = await this.issue(userId, randomUUID(), meta);
-    await this.enforceSessionCap(userId);
+    const surplus = await this.tokens.findSurplusFamilies(userId, MAX_SESSIONS_PER_USER);
+    if (surplus.length) await this.revokeFamilies(surplus);
     return issued;
   }
 
   private async issue(userId: string | Types.ObjectId, familyId: string, meta: ClientMeta) {
     const token = randomBytes(32).toString('base64url');
-    await this.model.create({
+    await this.tokens.create({
       userId,
       familyId,
       tokenHash: hashToken(token),
@@ -67,17 +69,6 @@ export class RefreshTokensService implements OnModuleInit {
       ip: meta.ip ?? '',
     });
     return { token, familyId };
-  }
-
-  // Sessions are ranked by their newest live token, i.e. by last use
-  private async enforceSessionCap(userId: string | Types.ObjectId) {
-    const surplus = await this.model.aggregate<{ _id: string }>([
-      { $match: { userId: new Types.ObjectId(String(userId)), replacedAt: null, revokedAt: null, expiresAt: { $gt: new Date() } } },
-      { $group: { _id: '$familyId', lastUsed: { $max: '$createdAt' } } },
-      { $sort: { lastUsed: -1 } },
-      { $skip: MAX_SESSIONS_PER_USER },
-    ]);
-    if (surplus.length) await this.revokeFamilies(surplus.map((f) => f._id));
   }
 
   rotate(token: string, meta: ClientMeta = {}): Promise<RotateResult> {
@@ -100,44 +91,50 @@ export class RefreshTokensService implements OnModuleInit {
     for (const [key, entry] of this.recent) if (match(entry.result)) this.recent.delete(key);
   }
 
+  // Issues the next token of the row's family and remembers it for stragglers
+  private async issueNext(tokenHash: string, row: LeanRefreshToken, meta: ClientMeta): Promise<RotateOk> {
+    const next = await this.issue(row.userId, row.familyId, meta);
+    return this.remember(tokenHash, { ok: true, userId: String(row.userId), familyId: row.familyId, token: next.token });
+  }
+
   private async rotateOnce(tokenHash: string, meta: ClientMeta): Promise<RotateResult> {
     const now = new Date();
-    let existing = await this.model.findOne({ tokenHash });
-    if (!existing || existing.revokedAt) return { ok: false, reason: 'unknown' };
-    if (existing.expiresAt <= now) return { ok: false, reason: 'expired' };
+    let existing = await this.tokens.findByHash(tokenHash);
+    if (!existing || existing.revokedAt) return fail('unknown');
+    if (existing.expiresAt <= now) return fail('expired');
 
     if (!existing.replacedAt) {
       // Counted before anything is written, so a limited request leaves the token usable
-      if (!this.familyLimit.allow(existing.familyId)) return { ok: false, reason: 'rate_limited' };
-      // Atomic claim: of two requests (even in different processes) with the same token, one wins
-      const claimed = await this.model.findOneAndUpdate(
-        { _id: existing._id, replacedAt: null, revokedAt: null },
-        { $set: { replacedAt: now } },
-      );
-      if (claimed) {
-        const next = await this.issue(claimed.userId, claimed.familyId, meta);
-        return this.remember(tokenHash, { ok: true, userId: String(claimed.userId), familyId: claimed.familyId, token: next.token });
-      }
+      if (!this.familyLimit.allow(existing.familyId)) return fail('rate_limited');
+      const claimed = await this.tokens.claim(existing._id, now);
+      if (claimed) return this.issueNext(tokenHash, claimed, meta);
       // Another process claimed it between the read and the claim, or the family just ended
-      existing = await this.model.findOne({ tokenHash });
-      if (!existing?.replacedAt) return { ok: false, reason: 'unknown' };
+      existing = await this.tokens.findByHash(tokenHash);
+      if (!existing?.replacedAt) return fail('unknown');
     }
 
     if (now.getTime() - existing.replacedAt.getTime() <= REUSE_GRACE_MS) {
-      // Lost the race (the DB just confirmed: replaced within the grace window): hand out the
-      // token that rotation produced.
-      const cached = this.recent.get(tokenHash);
-      if (cached && cached.until > now.getTime()) return cached.result;
-      // Rotated by another process (or before a restart), so its new token is not in memory here and
-      // cannot be rebuilt from the stored hash: issue one sibling in the same family and share it.
-      if (!this.familyLimit.allow(existing.familyId)) return { ok: false, reason: 'rate_limited' };
-      const sibling = await this.issue(existing.userId, existing.familyId, meta);
-      return this.remember(tokenHash, { ok: true, userId: String(existing.userId), familyId: existing.familyId, token: sibling.token });
+      return this.shareRecentRotation(tokenHash, existing, now, meta);
     }
 
     await this.revokeFamily(existing.familyId);
     this.logger.warn(`Refresh token reuse detected: user=${String(existing.userId)} family=${existing.familyId} ip=${meta.ip ?? ''}`);
-    return { ok: false, reason: 'reuse' };
+    return fail('reuse');
+  }
+
+  // Lost the race (the DB just confirmed: replaced within the grace window): hand out the token
+  // that rotation produced. If another process (or this one before a restart) rotated it, the new
+  // token is not in memory and cannot be rebuilt from its hash: issue one sibling and share it.
+  private async shareRecentRotation(
+    tokenHash: string,
+    existing: LeanRefreshToken,
+    now: Date,
+    meta: ClientMeta,
+  ): Promise<RotateResult> {
+    const cached = this.recent.get(tokenHash);
+    if (cached && cached.until > now.getTime()) return cached.result;
+    if (!this.familyLimit.allow(existing.familyId)) return fail('rate_limited');
+    return this.issueNext(tokenHash, existing, meta);
   }
 
   // Ends a session: every token of the family stops working at once
@@ -148,17 +145,17 @@ export class RefreshTokensService implements OnModuleInit {
   private async revokeFamilies(familyIds: string[]) {
     const ended = new Set(familyIds);
     this.forget((r) => ended.has(r.familyId));
-    await this.model.deleteMany({ familyId: { $in: familyIds } });
+    await this.tokens.deleteFamilies(familyIds);
   }
 
   // Logout: end the family of the presented token, whatever its state
   async revokeByToken(token: string) {
-    const found = await this.model.findOne({ tokenHash: hashToken(token) }).select('familyId');
-    if (found) await this.revokeFamily(found.familyId);
+    const familyId = await this.tokens.findFamilyIdByHash(hashToken(token));
+    if (familyId) await this.revokeFamily(familyId);
   }
 
   async revokeAllForUser(userId: string | Types.ObjectId) {
     this.forget((r) => r.userId === String(userId));
-    await this.model.deleteMany({ userId });
+    await this.tokens.deleteByUser(userId);
   }
 }

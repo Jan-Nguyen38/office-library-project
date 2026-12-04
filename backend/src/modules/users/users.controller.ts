@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { Roles } from '../../decorator/customize';
+import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
 
 // Admin replacement for password management: Google owns credentials, we own role and status
 @Controller('users')
@@ -15,7 +16,7 @@ export class UsersController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
+  update(@Param('id', new ParseObjectIdPipe('Invalid user ID')) id: string, @Body() dto: UpdateUserDto) {
     return this.usersService.update(id, dto);
   }
 }
