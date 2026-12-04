@@ -160,6 +160,38 @@ describe('Templates from scans (e2e)', () => {
     await as(admin, request(server).delete(`/templates/scan/${id}`)).expect(200);
   });
 
+  it('keeps a side-by-side header as a borderless layout table through the saved .docx (FR-L2)', async () => {
+    const line = (text: string, x0: number, x1: number, y0: number) => ({ text, box: { x0, y0, x1, y1: y0 + 0.02, angle: 0 }, height: 0.02 });
+    const block = (text: string, x0: number, x1: number, y0: number) => ({
+      kind: 'paragraph' as const, text, align: 'left' as const, box: { x0, y0, x1, y1: y0 + 0.02, angle: 0 }, lines: [line(text, x0, x1, y0)],
+    });
+    ocr.next = async () => [{
+      index: 1,
+      words: [],
+      blocks: [
+        block('Trường Đại học Giao thông', 0.1, 0.45, 0.1),
+        block('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', 0.5, 0.9, 0.1),
+        block('Nội dung thân bài trải hết chiều rộng của trang giấy.', 0.1, 0.9, 0.3),
+      ],
+    }];
+    const id = (await upload(PNG, 'header.png').expect(201)).body.data.draftId;
+    const draft = await waitForDraft(id);
+    expect(draft.result.html).toMatch(/^<table class="layout"><tbody><tr><td colwidth="\d+"><p>Trường Đại học Giao thông<\/p><\/td>/);
+
+    const commit = await as(admin, request(server).post(`/templates/scan/${id}/commit`))
+      .field('name', 'Mẫu có phần đầu hai cột')
+      .field('category', 'Hành chính')
+      .field('html', draft.result.html)
+      .expect(201);
+    const t = await templates.findById(commit.body.data._id).lean();
+    created.push(t!.filePath, t!.thumbnail);
+
+    // Read back from the saved .docx: still a layout table, so the editor shows it without borders
+    const content = await as(admin, request(server).get(`/templates/${String(t!._id)}/content`)).expect(200);
+    expect(content.body.data.html).toMatch(/^<table class="layout">/);
+    expect(content.body.data.html).toContain('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM');
+  });
+
   it('cancels a draft while OCR is still running (FR-13)', async () => {
     let started!: () => void;
     const running = new Promise<void>((r) => (started = r));
@@ -183,6 +215,14 @@ describe('Templates from scans (e2e)', () => {
   });
 
   describe('security and limits', () => {
+    // The tests above use most of the admin's 10 scans per minute (NFR-05). These tests are about other limits,
+    // so they start in a fresh minute: the clock moves 61 s ahead (access tokens stay valid for 15 minutes).
+    beforeAll(() => {
+      const realNow = Date.now.bind(Date);
+      jest.spyOn(Date, 'now').mockImplementation(() => realNow() + 61_000);
+    });
+    afterAll(() => jest.restoreAllMocks());
+
     const readyDraft = async () => {
       ocr.next = async () => FORM;
       const id = (await upload(PNG, 'form.png').expect(201)).body.data.draftId;

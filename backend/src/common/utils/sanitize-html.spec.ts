@@ -21,6 +21,16 @@ describe('sanitizeContent', () => {
     expect(sanitizeContent(html)).toBe(html);
   });
 
+  it('keeps only the "layout" class, and only on tables (borderless tables from scans)', () => {
+    expect(sanitizeContent('<table class="layout"><tbody><tr><td>a</td></tr></tbody></table>')).toBe(
+      '<table class="layout"><tbody><tr><td>a</td></tr></tbody></table>',
+    );
+    expect(sanitizeContent('<table class="layout evil"><tbody><tr><td class="layout">a</td></tr></tbody></table>')).toBe(
+      '<table class="layout"><tbody><tr><td>a</td></tr></tbody></table>',
+    );
+    expect(sanitizeContent('<p class="layout">a</p>')).toBe('<p>a</p>');
+  });
+
   it('removes scripts, event handlers and iframes', () => {
     expect(sanitizeContent('<p>a</p><script>alert(1)</script>')).toBe('<p>a</p>');
     expect(sanitizeContent('<p onclick="alert(1)">a</p>')).toBe('<p>a</p>');
