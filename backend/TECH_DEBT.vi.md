@@ -15,7 +15,7 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 | `auth` | ✅ Đã xong | 2026-12-04 | Xem chi tiết bên dưới |
 | Lớp `common` (hạ tầng dùng chung) | ✅ Đã xong | 2026-12-04 | Xem chi tiết bên dưới |
 | `documents` | ⏳ Chưa bắt đầu | | |
-| `templates` (gồm `scan/`) | 🚧 Đang làm | 2026-12-04 | Giữ bố cục bản scan: xong ticket 01–03, xem bên dưới |
+| `templates` (gồm `scan/`) | 🚧 Đang làm | 2026-12-04 | Giữ bố cục bản scan: xong ticket 01–04, xem bên dưới |
 
 ## ✅ `users` (xong ngày 2026-12-04)
 
@@ -83,7 +83,8 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 | 01 Bộ công cụ đánh giá và baseline | ✅ Đã xong | 2026-12-04 |
 | 02 Hình học không phụ thuộc engine | ✅ Đã xong | 2026-12-04 |
 | 03 FR-L1 xuống dòng | ✅ Đã xong | 2026-12-04 |
-| 04–07 Các luật bố cục (lọc con dấu, bảng bố cục, mẫu hành chính, loại cỡ chữ) | ⏳ Chưa bắt đầu | |
+| 04 FR-L4 lọc chữ con dấu + droppedText | ✅ Đã xong | 2026-12-04 |
+| 05–07 Các luật bố cục (bảng bố cục, mẫu hành chính, loại cỡ chữ) | ⏳ Chưa bắt đầu | |
 | 08 Chỗ trống từ giấy đã điền (tuỳ chọn, làm sau) | ⏳ Chưa bắt đầu | |
 
 **Ticket 01 đã xong**
@@ -93,7 +94,7 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 - Dữ liệu cá nhân: tên thật còn sót trong `azure-layout.mapper.spec.ts` đã được thay bằng tên giả cùng độ dài (vẫn còn trong lịch sử git cũ).
 
 **Còn lại / cần theo dõi**
-- Luật lọc con dấu FR-L4 như đang viết bỏ sót chữ "XÂY" (chỉ nghiêng 1,2°); xem ticket 04.
+- Ngưỡng của FR-L4 (0,78, điều kiện cụm) lấy từ một bản scan thật; cần kiểm tra lại khi nhóm bổ sung bản scan thật.
 - Các mẫu gốc đã đạt điểm cao nên chủ yếu dùng để chống thụt lùi; nhóm sẽ bổ sung thêm 5–10 bản scan thật.
 
 ## Nợ kỹ thuật khác (phát hiện khi refactor `users`, `auth` và `common`)

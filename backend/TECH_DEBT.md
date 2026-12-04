@@ -15,7 +15,7 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 | `auth` | ✅ Done | 2026-12-04 | See details below |
 | `common` layer (shared infrastructure) | ✅ Done | 2026-12-04 | See details below |
 | `documents` | ⏳ Not started | | |
-| `templates` (including `scan/`) | 🚧 In progress | 2026-12-04 | Scan layout fidelity: tickets 01–03 done, see below |
+| `templates` (including `scan/`) | 🚧 In progress | 2026-12-04 | Scan layout fidelity: tickets 01–04 done, see below |
 
 ## ✅ `users` (done 2026-12-04)
 
@@ -83,7 +83,8 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 | 01 Corpus harness and baseline | ✅ Done | 2026-12-04 |
 | 02 Engine-neutral geometry | ✅ Done | 2026-12-04 |
 | 03 FR-L1 line breaks | ✅ Done | 2026-12-04 |
-| 04–07 Layout rules (stamp filter, layout table, admin patterns, size class) | ⏳ Not started | |
+| 04 FR-L4 stamp filter + droppedText | ✅ Done | 2026-12-04 |
+| 05–07 Layout rules (layout table, admin patterns, size class) | ⏳ Not started | |
 | 08 Blanks from a filled form (opt-in, later) | ⏳ Not started | |
 
 **Ticket 01 done**
@@ -93,7 +94,7 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 - Personal data: the real name left in `azure-layout.mapper.spec.ts` was replaced with a fake one of the same length (it remains in older git history).
 
 **Remaining / to watch**
-- The FR-L4 stamp rule as written misses "XÂY" (tilted only 1.2°); see ticket 04.
+- FR-L4 thresholds (0.78, cluster) come from one real scan; re-check them when the team adds real scans.
 - Seed samples already score high, so they mostly guard against regressions; the team will add 5–10 more real scans.
 
 ## Other tech debt (found while refactoring `users`, `auth` and `common`)
