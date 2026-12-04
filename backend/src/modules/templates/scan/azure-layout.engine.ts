@@ -25,6 +25,19 @@ interface AnalyzeOperation {
   error?: { code?: string; message?: string };
 }
 
+// One analyze request: the raw result and the first page (in the whole file) it was asked for
+export interface AnalyzeChunk {
+  firstPage: number;
+  result: AzureAnalyzeResult;
+}
+
+// pageNumber should be the page in the whole file; shift it if the service counts from the range instead
+export const pagesFromChunks = (chunks: AnalyzeChunk[]): OcrPage[] =>
+  chunks.flatMap(({ firstPage, result }) => {
+    const lowest = Math.min(...result.pages.map((p) => p.pageNumber));
+    return azureLayoutToPages(result, lowest === firstPage ? 0 : firstPage - lowest);
+  });
+
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     const t = setTimeout(resolve, ms);
@@ -45,19 +58,21 @@ export class AzureLayoutOcrEngine implements OcrEngine {
     this.base = config.endpoint.replace(/\/+$/, '');
   }
 
-  async recognize({ buffer, pageCount, signal, onProgress }: OcrInput): Promise<OcrPage[]> {
+  async recognize(input: OcrInput): Promise<OcrPage[]> {
+    return pagesFromChunks(await this.analyzeAll(input));
+  }
+
+  // Raw results, one per request (the scan corpus recorder saves them as test fixtures)
+  async analyzeAll({ buffer, pageCount, signal, onProgress }: OcrInput): Promise<AnalyzeChunk[]> {
     const base64Source = buffer.toString('base64');
     const step = Math.max(1, this.config.pagesPerRequest);
-    const pages: OcrPage[] = [];
+    const chunks: AnalyzeChunk[] = [];
     for (let first = 1; first <= pageCount; first += step) {
       const last = Math.min(first + step - 1, pageCount);
-      const result = await this.analyze(base64Source, `${first}-${last}`, signal);
-      // pageNumber should be the page in the whole file; shift it if the service counts from the range instead
-      const lowest = Math.min(...result.pages.map((p) => p.pageNumber));
-      pages.push(...azureLayoutToPages(result, lowest === first ? 0 : first - lowest));
+      chunks.push({ firstPage: first, result: await this.analyzeRange(base64Source, `${first}-${last}`, signal) });
       onProgress?.(last);
     }
-    return pages;
+    return chunks;
   }
 
   private headers(json = false): Record<string, string> {
@@ -67,7 +82,7 @@ export class AzureLayoutOcrEngine implements OcrEngine {
     };
   }
 
-  private async analyze(base64Source: string, pages: string, signal?: AbortSignal): Promise<AzureAnalyzeResult> {
+  async analyzeRange(base64Source: string, pages: string, signal?: AbortSignal): Promise<AzureAnalyzeResult> {
     const url =
       `${this.base}/documentintelligence/documentModels/prebuilt-layout:analyze` +
       `?api-version=${API_VERSION}&pages=${pages}` +
