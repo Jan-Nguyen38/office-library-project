@@ -15,7 +15,7 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 | `auth` | ✅ Đã xong | 2026-12-04 | Xem chi tiết bên dưới |
 | Lớp `common` (hạ tầng dùng chung) | ✅ Đã xong | 2026-12-04 | Xem chi tiết bên dưới |
 | `documents` | ⏳ Chưa bắt đầu | | |
-| `templates` (gồm `scan/`) | 🚧 Đang làm | 2026-12-04 | Giữ bố cục bản scan: xong ticket 01, xem bên dưới |
+| `templates` (gồm `scan/`) | 🚧 Đang làm | 2026-12-04 | Giữ bố cục bản scan: xong ticket 01–02, xem bên dưới |
 
 ## ✅ `users` (xong ngày 2026-12-04)
 
@@ -81,7 +81,7 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 | Ticket | Trạng thái | Ngày |
 |---|---|---|
 | 01 Bộ công cụ đánh giá và baseline | ✅ Đã xong | 2026-12-04 |
-| 02 Hình học không phụ thuộc engine | ⏳ Chưa bắt đầu | |
+| 02 Hình học không phụ thuộc engine | ✅ Đã xong | 2026-12-04 |
 | 03–07 Các luật bố cục (xuống dòng, lọc con dấu, bảng bố cục, mẫu hành chính, loại cỡ chữ) | ⏳ Chưa bắt đầu | |
 | 08 Chỗ trống từ giấy đã điền (tuỳ chọn, làm sau) | ⏳ Chưa bắt đầu | |
 
