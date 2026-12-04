@@ -1,44 +1,39 @@
 {
-    // Use IntelliSense to learn about possible attributes.
-    // Hover to view descriptions of existing attributes.
-    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    // One debug entry: "Debug: Full stack" (F5) starts the backend and the frontend together; stopping it stops both.
+    // The two configurations below are its parts, hidden from the Run and Debug list so neither is started twice.
     "version": "0.2.0",
     "configurations": [
-        
         {
-            "type": "node",
+            // NestJS on :8080, same as `npm run start:debug` (SWC build + watch; the debugger re-attaches after each reload)
+            "type": "node-terminal",
             "request": "launch",
-            "name": "Debug Nest Framework",
-            "args": ["${workspaceFolder}/backend/src/main.ts"],
-            "runtimeArgs": ["--nolazy", "-r", "ts-node/register", "-r", "tsconfig-paths/register"],
-            "sourceMaps": true,
-            "outFiles": [],
+            "name": "Backend",
+            "command": "npm run start:debug",
             "cwd": "${workspaceFolder}/backend",
-            "env": {
-                "TS_NODE_PROJECT": "${workspaceFolder}/backend/tsconfig.json",
-                "TS_NODE_TRANSPILE_ONLY": "true"
-            },
-            "skipFiles": ["<node_internals>/**"]
+            "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
+            "presentation": { "hidden": true }
         },
         {
-            "type": "node",
+            // Next.js on :3000 (server components, route handlers), then Chrome under the debugger for client code
+            "type": "node-terminal",
             "request": "launch",
-            "name": "Run Frontend",
+            "name": "Frontend",
+            "command": "npm run dev",
             "cwd": "${workspaceFolder}/frontend",
-            "runtimeExecutable": "npm",
-            "runtimeArgs": ["run", "dev"],
-            "console": "integratedTerminal",
+            "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
             "serverReadyAction": {
                 "pattern": "- Local:\\s+(https?://\\S+)",
                 "uriFormat": "%s",
-                "action": "openExternally"
-            }
+                "action": "debugWithChrome",
+                "webRoot": "${workspaceFolder}/frontend"
+            },
+            "presentation": { "hidden": true }
         }
     ],
     "compounds": [
         {
-            "name": "Debug Backend + Frontend",
-            "configurations": ["Debug Nest Framework", "Run Frontend"],
+            "name": "Debug: Full stack",
+            "configurations": ["Backend", "Frontend"],
             "stopAll": true
         }
     ]
