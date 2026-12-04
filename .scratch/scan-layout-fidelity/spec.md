@@ -1,0 +1,187 @@
+# Spec: Layout fidelity for scanned templates
+
+Status: ready-for-agent
+
+Vietnamese translation: [spec.vi.md](spec.vi.md).
+
+Builds on [scan-template-upload/spec.md](../scan-template-upload/spec.md), which put "pixel-perfect layout" out of scope. This spec does not aim for pixel-perfect output either. It aims for the **structure** of the draft (columns, line breaks, alignment, emphasis, relative text size) to match the scan closely enough that the admin only fixes text, not layout.
+
+## 1. Context
+
+A real scan, `Giấy tạm hoãn NVQS.png` (a university certificate for deferring military service, laid out per Decree 30/2020), produced a draft whose text is correct but whose layout is not:
+
+| In the scan | In the draft | Cause in the code |
+|---|---|---|
+| Two-column header: agency (left) / national name + motto (right) | Two stacked paragraphs; the agency block is left-aligned across the full page | `azureLayoutToPages` keeps reading order only and drops coordinates; alignment is measured against the whole page, not the column |
+| Multi-line blocks ("GIẤY CHỨNG NHẬN SINH VIÊN / ĐỂ ĐƯỢC TẠM HOÃN…") | Lines joined into one | `cleanText` turns every `\n` into a space |
+| Bold "HIỆU TRƯỞNG…" line followed by an italic "Căn cứ…" line | One plain paragraph | Azure returns them as one paragraph; no font style is read |
+| Fields in two columns (Sinh viên / Mã số sinh viên…) | One column | A borderless grid is not detected as a table |
+| Signature block at the bottom right, centred in its column | Left-aligned `<h3>`, mixed with text from the red stamp ("XÂY", "BỘ", "ĐẠI HỌC GIAO THÔNG…") | Only handwriting is filtered, not stamp text |
+| Title ≈ 15–16pt, header ≈ 12–13pt, body 13pt | Fixed `.paper` CSS sizes (p 13pt, h2 14pt, h3 13pt) | Azure returns no font size; the sanitizer strips `font-size`; Tiptap has no font-size mark |
+
+The fixes must hold for **future scans in general**, not only for this file. The evaluation corpus and the principles below exist to prevent overfitting.
+
+## 2. Goals / Out of scope
+
+**Goals**
+- G1. A measurable evaluation harness: a corpus of recorded OCR results with hand-labelled expected structure, and a score per sample, run as part of `npm test`.
+- G2. Keep line breaks inside centred/right-aligned blocks (headers, titles, signature blocks).
+- G3. Reproduce side-by-side blocks (two-column header, two-column field grids, signature block) as a borderless layout table.
+- G4. Drop stamp/seal text that is not part of the form.
+- G5. Classify each block's text size relative to the page's body text (smaller / body / larger / largest) and map it to existing tags.
+
+**Decided (2026-12-04, see section 10)**
+- D1. **Rejected:** no paid Azure add-on (`styleFont`). Bold comes only from administrative document rules (national name and motto in bold, as today); any other formatting is left to the admin in the Tiptap editor.
+- D2. **Rejected:** no exact font sizes. The relative size class (G5) is enough.
+- D3. **Deferred:** turning filled-in values of a completed form into blanks (`Sinh viên: Nguyễn…` → `Sinh viên: [Sinh viên]`) comes last, as an opt-in option, once the layout work is stable (ticket 8).
+
+**Out of scope**
+- Logos, images, stamps and signatures as images.
+- Nested tables, rotated pages, multi-column running text (newspaper style).
+- Absolute font sizes in points (only relative size classes, see G5).
+- Changing the OCR engine.
+
+## 3. Principles (anti-overfitting rules)
+
+1. **Geometry first, document-type rules second.** Generic rules use only coordinates returned for every file (line polygons, page size). Rules specific to Vietnamese administrative documents (Decree 30 header and signature block) trigger only when their anchor is found (national name, "TL./KT./Q. …" signature titles) and never change other documents.
+2. **Relative thresholds only.** Every threshold is a ratio of the page's content-box width or of the page's median line height. No pixel or inch constants, because scans come at any resolution and phone photos are cropped.
+3. **When unsure, fall back to today's output.** A layout table is emitted only when the evidence is clear (section 5, FR-L2). A wrong layout is worse than a flat one.
+4. **A rule is kept only if it improves the corpus total without making any sample worse** (section 4.4).
+5. **Engine-neutral.** New geometry goes into the engine-neutral `OcrPage`/`OcrBlock` types (spec NFR-07 of the parent spec); `buildDraft` never reads Azure types.
+
+## 4. Evaluation corpus and harness
+
+### 4.1 Samples
+
+| Source | Samples | Notes |
+|---|---|---|
+| NVQS certificate (real scan) | 1 | Two-column header and field grid, stamp, signature, italics. Contains personal data, see section 9 |
+| `ocrbench` seed templates, clean render | 7 | `backend/public/templates/*.docx` rendered to A4 PNG (method in [ocr-research.md](../scan-template-upload/ocr-research.md)) |
+| `ocrbench` seed templates, degraded "scan" | 7 | Same images through `ocrbench/degrade.py` (skew, blur, noise, JPEG) |
+
+Total 15 samples (a seed template may span 2 pages), captured once (well inside the free F0 quota). More real scans are added later the same way; the harness must not need code changes to add a sample.
+
+Rendering needs no new package and no Python libraries:
+- `backend/scripts/scan-corpus/render.ts` drives the installed Chrome through the DevTools protocol (Node's built-in `WebSocket`), lays the template HTML from `docxToHtml` out on A4 pages with the editor's `.paper` styles, and screenshots each page at about 240 DPI.
+- The "scan" variant is made in the same page with a canvas, with the parameters of `ocrbench/degrade.py` (80% scale, ±0.8–1.2° rotation, blur, grey paper, noise, JPEG q=60) and a fixed random seed, so renders are reproducible.
+- The pages of each sample are combined into an image-only PDF with `pdf-lib` (already a dependency), like a real multi-page scan.
+- Work files go to the git-ignored `backend/storage/scan-corpus/`.
+
+### 4.2 Recording
+
+- A dev-only script, `backend/scripts/scan-corpus/record.ts`, sends each sample file to the configured `AzureLayoutOcrEngine` and saves the **raw** `analyzeResult` of every request. It never runs in tests or CI.
+- Fixtures live in `backend/test/fixtures/scan/<id>/analyze.json` as `{ "chunks": [{ "firstPage": 1, "result": <analyzeResult> }, …] }` (one chunk per request; F0 reads 2 pages per request). Source images are **not** committed (seed renders can be regenerated; the NVQS image is personal data).
+- To replay chunks exactly as production does, the engine's page-offset logic moves into a pure exported function (`pagesFromChunks`) used by both `recognize()` and the tests, and the single-request call becomes a public `analyzeRange()`. Behaviour is unchanged.
+- The mapper interface `AzureAnalyzeResult` gains the fields the new rules read: `pages[].unit`, `pages[].height`, `pages[].lines[]` (`content`, `polygon`, `spans`).
+
+### 4.3 Expected structure
+
+Each sample has an `expected.json`: an ordered list of blocks identified by a short text anchor, with only the properties being scored. For the seed templates it is **generated** from the template's own HTML (`docxToHtml`), so it reflects the source document, not today's output. For real scans it is written by hand:
+
+```json
+{
+  "blocks": [
+    { "anchor": "BỘ XÂY DỰNG", "row": "header", "column": 1, "align": "center", "lines": 3 },
+    { "anchor": "CỘNG HÒA XÃ HỘI", "row": "header", "column": 2, "align": "center", "lines": 2 },
+    { "anchor": "GIẤY CHỨNG NHẬN SINH VIÊN", "align": "center", "lines": 2, "size": "largest" },
+    { "anchor": "Sinh viên:", "row": "student", "column": 1 },
+    { "anchor": "Mã số sinh viên:", "row": "student", "column": 2 },
+    { "anchor": "TL. HIỆU TRƯỞNG", "row": "signature", "column": 2, "align": "center" }
+  ],
+  "absent": [
+    { "block": "ĐẠI HỌC GIAO THÔNG VẬN TẢI THÀNH PHỐ HỒ CHÍ MINH" },
+    { "contains": "XÂY TL." },
+    { "contains": "BỘ TS." }
+  ]
+}
+```
+
+- Properties not listed for a block are not scored.
+- `row` is a label, not a number: blocks with the same label must land in the same layout-table row, at the given `column`.
+- `absent` lists noise that must not appear (stamp text). `block` matches a whole block's text; `contains` matches a substring anywhere in the draft.
+- Generated seed expectations: `align` from the paragraph's `text-align`, `lines` = number of `<br>` + 1, `size` from the render CSS relative to the 13pt body (`h1` 16pt → `larger`, `h2`/`h3`/`p` → `body`). Table cells are scored for presence only.
+- In the draft, the size class is read back from the tag: `h1` → `largest`, `h2` → `larger`, anything else → `body`.
+
+### 4.4 Scoring
+
+- A Jest suite (`ocr-layout.corpus.spec.ts`) runs `azureLayoutToPages` + `buildDraft` on every fixture, parses the HTML, and scores each expected property as hit/miss: **row/column**, **align**, **line count**, **size class**, **absent noise**, **presence** (the anchor is found at all), plus text CER (reusing the normalisation of `ocrbench/score.py`). The CER reference is the template's own text for seeds and a hand-written, anonymised `gt.txt` for real scans.
+- Scores are compared with a committed baseline, `test/fixtures/scan/baseline.json`. The suite **fails if any sample's score drops**; improvements are accepted by regenerating the baseline in the same commit (`npm run scan:baseline`).
+- The first commit records today's output as the baseline, so every later rule shows its effect.
+
+## 5. Functional requirements
+
+- **FR-L1. Line breaks.** A block whose lines are centred or right-aligned (or that is a title, header or signature block) keeps its line breaks as `<br>`. Body paragraphs are still joined as today. Line boundaries come from `pages[].lines`, matched to paragraphs by span.
+- **FR-L2. Rows and columns.**
+  - Blocks are grouped into rows when their vertical extents overlap by at least 50% of the smaller block's height.
+  - A row becomes a layout table only when it has 2 or more blocks separated by a horizontal gap of at least 5% of the content-box width, and none of its blocks spans more than 60% of that width.
+  - Consecutive rows with the same column boundaries (±5% of the content width) are merged into one layout table (field grids).
+  - Alignment of a block inside a layout table is measured against its column, not the page.
+- **FR-L3. Administrative document patterns** (only when the national name is found on the page):
+  - Header: the agency block level with the national name becomes column 1, the national name and motto column 2, both centred.
+  - Signature block: lines starting with `TL.`, `KT.`, `Q.`, `TM.` or a title in capitals below the last body paragraph, in the right half of the page, go into the right column of a two-column layout table, centred.
+- **FR-L4. Stamp text.** Drop a line when either (a) its baseline is rotated more than 10° from the page's dominant text angle, or (b) it overlaps another line's box by more than 30% of its own area and its height differs from the overlapped line's by more than 25%. Dropped text is listed in the draft result (`droppedText`) so the review screen can show it; it is never silently lost.
+- **FR-L5. Relative size class.** Each block's median line height is compared with the page's median body line height: `< 0.9` smaller, `0.9–1.15` body, `1.15–1.4` larger, `> 1.4` largest. `largest` → `<h1>`, `larger` → `<h2>`, otherwise today's rules. Tag choice from the engine's `title`/`sectionHeading` roles still wins when present.
+
+## 6. Data model changes (engine-neutral)
+
+```ts
+interface OcrLine { text: string; box: Box }            // box: normalised 0..1 of page width/height
+interface Box { x0: number; y0: number; x1: number; y1: number; angle: number }
+
+type OcrBlock =
+  | { kind: 'title' | 'heading' | 'paragraph'; text: string; align: BlockAlign; lines: OcrLine[]; box: Box }
+  | { kind: 'table'; rows: number; cols: number; cells: OcrTableCell[]; box: Box };
+```
+
+Coordinates are normalised to the page so later rules are resolution-independent (principle 2). `align` stays for compatibility; the new rules compute it from `box`.
+
+## 7. HTML and editor contract changes
+
+The layout table is a normal `<table>` marked as layout so it renders without borders:
+
+- `buildDraft` emits `<table class="layout">` with one `<col>` per column (widths in px from the column boundaries, already allowed by the sanitizer).
+- Sanitizer: allow `class` on `table` with the single value `layout`.
+- Tiptap: extend the existing Table extension with a `layout` attribute parsed from/rendered to `class="layout"` (no new package).
+- CSS: `.paper table.layout td, .paper table.layout th { border: none; padding: 0 4px; }`.
+- Word export (`html-to-docx`): verify that layout tables export without borders; if not, add the needed inline border styles in the export path only. This is part of the acceptance criteria.
+- `<br>` inside `<p>` is already allowed and supported by Tiptap (HardBreak).
+- API response: `droppedText: string[]` is added to the scan draft result (additive; existing fields unchanged).
+
+## 8. Acceptance criteria
+
+1. The corpus suite runs in `npm test` with no network access, and the baseline from today's code is committed first.
+2. NVQS sample: header in 2 columns, title on 2 lines, field grid in 2 columns, signature block in the right column, no stamp words from `absent`.
+3. No seed sample (clean or degraded) scores lower than its baseline on any property; text CER does not rise.
+4. A layout table survives a full round trip: draft → editor → save as `.docx` → preview, without visible borders.
+5. Existing unit and e2e tests for `scan/` pass unchanged, except tests that assert the old flattened HTML, which are updated in the same commit with the reason stated.
+
+## 9. Privacy
+
+The NVQS scan contains a real student's name, ID number, date of birth and residence.
+- The image is never committed (it stays in the git-ignored `storage/`).
+- Before committing its `analyze.json`, the recording script replaces personal values with fake values **of the same length** (so Azure's span offsets stay valid), using a substitution map kept outside the repo.
+- The same rule applies to any real scan added later.
+
+## 10. Decisions (2026-12-04)
+
+1. **D1 – `styleFont`: rejected.** No paid Azure add-on. Formatting comes only from free means: administrative document rules (bold national name and motto) and the admin's own edits in Tiptap.
+2. **D2 – exact font sizes: rejected.** The relative size class (FR-L5) is enough.
+3. **D3 – blanks from a filled form: deferred** to the end, as an opt-in option once layout is stable (ticket 8).
+4. **More real scans: agreed.** Ticket 1 ships with the 15 standard samples; the team then adds 5–10 real scans to `test/fixtures/scan/`.
+
+## 11. Tickets
+
+Files in [issues/](issues/).
+
+1. Corpus harness: render and recording scripts, anonymisation, `expected.json` for 15 samples, scoring suite, baseline from today's code.
+2. Engine-neutral geometry: `OcrLine`/`Box` in `ocr.types.ts`, mapper reads `lines`/`unit`/`height`.
+3. FR-L1 line breaks.
+4. FR-L4 stamp text filter + `droppedText`.
+5. FR-L2 rows/columns + layout table (backend, sanitizer, Tiptap, CSS, Word export check).
+6. FR-L3 administrative document patterns.
+7. FR-L5 relative size class.
+8. (Later, opt-in) D3 blanks from a filled form.
+
+Tickets 3–8 each update the baseline and must not lower any sample's score.
+
+## Comments

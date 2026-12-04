@@ -43,6 +43,7 @@ When asked to clean up a module:
 - `DNS_SERVERS` (optional): resolver for the SRV lookup of `mongodb+srv://`, applied in `main.ts` before the app is created. Empty = `1.1.1.1` (old behaviour), `system` = the OS DNS, or a list of IPs.
 - Reference module already refactored to this architecture: `src/modules/users` (repositories/, users.constants.ts, users.mapper.ts). Its integration tests are set up with `test/helpers/users-testing-module.ts`.
 - Mongoose 9: use `returnDocument: 'after'` instead of the deprecated `new: true` option.
+- **Scan layout changes are measured on a corpus** (spec `.scratch/scan-layout-fidelity/`): `test/scan-corpus/ocr-layout.corpus.spec.ts` replays recorded Azure results from `test/fixtures/scan/<id>/` and fails if any sample scores below `baseline.json`. After a change to `scan/` that raises scores, run `npm run scan:baseline` and commit the new baseline with it. Scripts in `scripts/scan-corpus/` (`render`, `record`, `expected`) are dev only; `record` calls Azure. Never commit a real scan or its raw OCR result: only the anonymised `analyze.json` (map in the git-ignored `storage/scan-corpus/anon-map.json`).
 - Module dependency direction: only `auth → users`, **never** `users → auth` (for example `REFRESH_TTL_MS` lives in `users.constants.ts` and `auth.constants.ts` re-exports it).
 
 # API CONTRACT: RESPONSE FORMAT (keep as is)

@@ -15,7 +15,7 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 | `auth` | ✅ Done | 2026-12-04 | See details below |
 | `common` layer (shared infrastructure) | ✅ Done | 2026-12-04 | See details below |
 | `documents` | ⏳ Not started | | |
-| `templates` (including `scan/`) | ⏳ Not started | | |
+| `templates` (including `scan/`) | 🚧 In progress | 2026-12-04 | Scan layout fidelity: ticket 01 done, see below |
 
 ## ✅ `users` (done 2026-12-04)
 
@@ -76,11 +76,30 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 - `@nestjs/observe`: only `ObserveInstrument` is wired into `main.ts`; `ObserveModule.forRoot()` is not in `imports`, so the APM agent neither records nor sends telemetry. Turning it on is a decision to send data to an external service (needs `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET`, ideally with `enabled` per environment).
 - `PORT` is still read through `process.env` in `main.ts` (before `ConfigService` exists), but it is now validated.
 
+## 🚧 Scan layout fidelity (spec `.scratch/scan-layout-fidelity/`)
+
+| Ticket | Status | Date |
+|---|---|---|
+| 01 Corpus harness and baseline | ✅ Done | 2026-12-04 |
+| 02 Engine-neutral geometry | ⏳ Not started | |
+| 03–07 Layout rules (line breaks, stamp filter, layout table, admin patterns, size class) | ⏳ Not started | |
+| 08 Blanks from a filled form (opt-in, later) | ⏳ Not started | |
+
+**Ticket 01 done**
+- 15 recorded samples in `test/fixtures/scan/` (14 seed renders, 1 anonymised real scan); `ocr-layout.corpus.spec.ts` fails if any sample scores below `baseline.json`.
+- `docxToHtml` moved out of `TemplatesService` (`templates/docx-to-html.ts`); the Azure engine exposes `analyzeAll`/`analyzeRange` and the pure `pagesFromChunks`. No behaviour change.
+- Baseline for the NVQS scan: presence 20/21, align 16/21, lines 4/9, size 7/8, column 0/12, absent 0/3, CER 0.0706.
+- Personal data: the real name left in `azure-layout.mapper.spec.ts` was replaced with a fake one of the same length (it remains in older git history).
+
+**Remaining / to watch**
+- The FR-L4 stamp rule as written misses "XÂY" (tilted only 1.2°); see ticket 04.
+- Seed samples already score high, so they mostly guard against regressions; the team will add 5–10 more real scans.
+
 ## Other tech debt (found while refactoring `users`, `auth` and `common`)
 
 | Location | Problem | Severity |
 |---|---|---|
 | CI | No pipeline runs `npm run typecheck`, `npm test` and `npm run test:e2e` on each PR | Medium |
-| `src/modules/templates/templates.service.ts:65,71` | oxlint `no-misused-spread`: spreading a class instance | Low |
+| `src/modules/templates/templates.service.ts:32,38` | oxlint `no-misused-spread`: spreading a class instance | Low |
 | `src/modules/documents/documents.service.ts:62` | oxlint `no-misused-spread` | Low |
-| `src/modules/templates/templates.service.ts:195` | Parameter `updateTemplateDto` is unused | Low |
+| `src/modules/templates/templates.service.ts:157` | Parameter `updateTemplateDto` is unused | Low |

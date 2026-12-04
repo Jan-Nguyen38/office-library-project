@@ -1,0 +1,187 @@
+# Spec: Giữ bố cục cho mẫu tạo từ bản scan
+
+Status: ready-for-agent
+
+Bản tiếng Anh: [spec.md](spec.md).
+
+Spec này nối tiếp [scan-template-upload/spec.vi.md](../scan-template-upload/spec.vi.md), vốn đã loại "tái tạo bố cục chính xác từng pixel" ra khỏi phạm vi. Spec này cũng không nhắm tới chính xác từng pixel. Mục tiêu là **cấu trúc** của bản nháp (cột, xuống dòng, căn lề, nhấn mạnh, cỡ chữ tương đối) đủ giống bản scan để admin chỉ phải sửa chữ, không phải sửa bố cục.
+
+## 1. Bối cảnh
+
+Một bản scan thật, `Giấy tạm hoãn NVQS.png` (giấy chứng nhận của trường đại học để tạm hoãn nghĩa vụ quân sự, trình bày theo Nghị định 30/2020), cho ra bản nháp đúng chữ nhưng sai bố cục:
+
+| Trong bản scan | Trong bản nháp | Nguyên nhân trong code |
+|---|---|---|
+| Phần đầu giấy 2 cột: cơ quan (trái) / quốc hiệu và tiêu ngữ (phải) | Hai đoạn chồng lên nhau; khối cơ quan căn trái hết khổ giấy | `azureLayoutToPages` chỉ giữ thứ tự đọc và bỏ toạ độ; căn lề được đo theo cả trang, không theo cột |
+| Khối nhiều dòng ("GIẤY CHỨNG NHẬN SINH VIÊN / ĐỂ ĐƯỢC TẠM HOÃN…") | Các dòng bị nối thành một | `cleanText` đổi mọi `\n` thành dấu cách |
+| Dòng đậm "HIỆU TRƯỞNG…" rồi dòng nghiêng "Căn cứ…" | Một đoạn thường | Azure trả về chung một paragraph; không đọc kiểu chữ |
+| Thông tin xếp 2 cột (Sinh viên / Mã số sinh viên…) | Một cột | Lưới không kẻ viền không được nhận là bảng |
+| Khối ký tên ở góc dưới bên phải, căn giữa trong cột | `<h3>` căn trái, lẫn chữ của con dấu đỏ ("XÂY", "BỘ", "ĐẠI HỌC GIAO THÔNG…") | Chỉ lọc chữ viết tay, không lọc chữ con dấu |
+| Tiêu đề ≈ 15–16pt, phần đầu giấy ≈ 12–13pt, thân bài 13pt | Cỡ chữ cố định theo CSS `.paper` (p 13pt, h2 14pt, h3 13pt) | Azure không trả cỡ chữ; sanitizer xoá `font-size`; Tiptap không có mark cỡ chữ |
+
+Các sửa đổi phải đúng với **các bản scan sau này nói chung**, không chỉ với file này. Bộ dữ liệu đánh giá và các nguyên tắc dưới đây có mục đích chống "học vẹt" (overfitting).
+
+## 2. Mục tiêu / Ngoài phạm vi
+
+**Mục tiêu**
+- G1. Một bộ công cụ đánh giá đo được: tập kết quả OCR đã ghi lại, cấu trúc mong đợi gán nhãn tay, và điểm cho từng mẫu, chạy cùng `npm test`.
+- G2. Giữ xuống dòng trong khối căn giữa hoặc căn phải (phần đầu giấy, tiêu đề, khối ký tên).
+- G3. Dựng lại các khối nằm cạnh nhau (phần đầu giấy 2 cột, lưới thông tin 2 cột, khối ký tên) thành bảng bố cục không viền.
+- G4. Bỏ chữ của con dấu không thuộc nội dung mẫu.
+- G5. Phân loại cỡ chữ của từng khối so với chữ thân bài của trang (nhỏ hơn / thân bài / lớn hơn / lớn nhất) và chuyển sang các thẻ đang có.
+
+**Đã quyết định (2026-12-04, xem mục 10)**
+- D1. **Không làm:** không dùng add-on trả phí của Azure (`styleFont`). Chữ đậm chỉ đến từ quy tắc văn bản hành chính (quốc hiệu và tiêu ngữ in đậm, như hiện tại); định dạng khác để admin tự chỉnh trong Tiptap Editor.
+- D2. **Không làm:** không đoán cỡ chữ chính xác. Phân loại cỡ chữ tương đối (G5) là đủ.
+- D3. **Hoãn lại:** biến giá trị đã điền của giấy đã điền thành chỗ trống (`Sinh viên: Nguyễn…` → `Sinh viên: [Sinh viên]`) làm sau cùng, dưới dạng tuỳ chọn bật/tắt, khi phần bố cục đã ổn định (ticket 8).
+
+**Ngoài phạm vi**
+- Logo, hình ảnh, con dấu và chữ ký dưới dạng ảnh.
+- Bảng lồng nhau, trang bị xoay, văn bản chạy nhiều cột (kiểu báo).
+- Cỡ chữ tuyệt đối tính bằng point (chỉ phân loại tương đối, xem G5).
+- Đổi engine OCR.
+
+## 3. Nguyên tắc (chống học vẹt)
+
+1. **Hình học trước, luật theo loại văn bản sau.** Luật chung chỉ dùng toạ độ mà file nào cũng có (polygon của từng dòng, kích thước trang). Luật riêng cho văn bản hành chính Việt Nam (phần đầu giấy và khối ký tên theo Nghị định 30) chỉ chạy khi tìm thấy dấu hiệu nhận biết (quốc hiệu, chức danh ký "TL./KT./Q. …") và không bao giờ thay đổi văn bản khác.
+2. **Chỉ dùng ngưỡng tương đối.** Mọi ngưỡng là tỉ lệ so với chiều rộng vùng nội dung của trang hoặc chiều cao dòng trung vị của trang. Không dùng hằng số pixel hay inch, vì bản scan có độ phân giải bất kỳ và ảnh chụp điện thoại thường bị cắt mép.
+3. **Không chắc thì giữ như hiện tại.** Chỉ xuất bảng bố cục khi bằng chứng rõ ràng (mục 5, FR-L2). Bố cục sai còn tệ hơn bố cục phẳng.
+4. **Một luật chỉ được giữ nếu tăng tổng điểm của bộ mẫu mà không làm mẫu nào tệ đi** (mục 4.4).
+5. **Không phụ thuộc engine.** Thông tin hình học mới nằm trong kiểu dữ liệu trung lập `OcrPage`/`OcrBlock` (NFR-07 của spec gốc); `buildDraft` không bao giờ đọc kiểu dữ liệu của Azure.
+
+## 4. Bộ mẫu và công cụ đánh giá
+
+### 4.1 Các mẫu
+
+| Nguồn | Số mẫu | Ghi chú |
+|---|---|---|
+| Giấy chứng nhận NVQS (scan thật) | 1 | Phần đầu giấy và lưới thông tin 2 cột, con dấu, chữ ký, chữ nghiêng. Có dữ liệu cá nhân, xem mục 9 |
+| Mẫu gốc của `ocrbench`, bản render sạch | 7 | `backend/public/templates/*.docx` render ra ảnh PNG khổ A4 (cách làm trong [ocr-research.vi.md](../scan-template-upload/ocr-research.vi.md)) |
+| Mẫu gốc của `ocrbench`, bản "scan" làm xấu | 7 | Cùng ảnh trên, qua `ocrbench/degrade.py` (nghiêng, mờ, nhiễu, nén JPEG) |
+
+Tổng 15 mẫu (một mẫu gốc có thể dài 2 trang), chỉ gọi OCR một lần (nằm gọn trong hạn mức miễn phí F0). Sau này thêm bản scan thật cũng làm theo cách đó; thêm mẫu không được cần sửa code.
+
+Bước render không cần package mới và không cần thư viện Python:
+- `backend/scripts/scan-corpus/render.ts` điều khiển Chrome đã cài sẵn qua DevTools protocol (`WebSocket` có sẵn trong Node), dàn HTML của mẫu (từ `docxToHtml`) lên các trang A4 với style `.paper` của editor, rồi chụp từng trang ở khoảng 240 DPI.
+- Bản "scan" được tạo ngay trong trang đó bằng canvas, với các thông số của `ocrbench/degrade.py` (thu nhỏ 80%, xoay ±0.8–1.2°, làm mờ, nền giấy xám, nhiễu, JPEG q=60) và một seed ngẫu nhiên cố định, nên render lại vẫn ra cùng kết quả.
+- Các trang của mỗi mẫu được ghép thành một PDF chỉ chứa ảnh bằng `pdf-lib` (đã có trong dependency), giống một bản scan nhiều trang thật.
+- File làm việc nằm trong thư mục `backend/storage/scan-corpus/` đã bị git bỏ qua.
+
+### 4.2 Ghi kết quả OCR
+
+- Một script chỉ dùng khi phát triển, `backend/scripts/scan-corpus/record.ts`, gửi từng file mẫu tới `AzureLayoutOcrEngine` đang cấu hình và lưu nguyên `analyzeResult` **thô** của mỗi request. Script này không bao giờ chạy trong test hay CI.
+- Fixture nằm ở `backend/test/fixtures/scan/<id>/analyze.json`, dạng `{ "chunks": [{ "firstPage": 1, "result": <analyzeResult> }, …] }` (mỗi request một chunk; gói F0 đọc 2 trang mỗi request). Ảnh gốc **không** được commit (ảnh render từ mẫu gốc có thể tạo lại; ảnh NVQS là dữ liệu cá nhân).
+- Để phát lại các chunk đúng như production, phần tính lệch số trang của engine được tách thành một hàm thuần được export (`pagesFromChunks`), dùng chung cho `recognize()` và test; lời gọi một request trở thành phương thức public `analyzeRange()`. Hành vi không đổi.
+- Interface `AzureAnalyzeResult` của mapper có thêm các trường mà luật mới cần đọc: `pages[].unit`, `pages[].height`, `pages[].lines[]` (`content`, `polygon`, `spans`).
+
+### 4.3 Cấu trúc mong đợi
+
+Mỗi mẫu có một file `expected.json`: danh sách khối theo thứ tự, mỗi khối nhận diện bằng một đoạn chữ ngắn (anchor), chỉ ghi các thuộc tính cần chấm điểm. Với các mẫu gốc, file này được **sinh tự động** từ chính HTML của mẫu (`docxToHtml`), nên phản ánh văn bản gốc chứ không phải kết quả hiện tại. Với bản scan thật, file được viết tay:
+
+```json
+{
+  "blocks": [
+    { "anchor": "BỘ XÂY DỰNG", "row": "header", "column": 1, "align": "center", "lines": 3 },
+    { "anchor": "CỘNG HÒA XÃ HỘI", "row": "header", "column": 2, "align": "center", "lines": 2 },
+    { "anchor": "GIẤY CHỨNG NHẬN SINH VIÊN", "align": "center", "lines": 2, "size": "largest" },
+    { "anchor": "Sinh viên:", "row": "student", "column": 1 },
+    { "anchor": "Mã số sinh viên:", "row": "student", "column": 2 },
+    { "anchor": "TL. HIỆU TRƯỞNG", "row": "signature", "column": 2, "align": "center" }
+  ],
+  "absent": [
+    { "block": "ĐẠI HỌC GIAO THÔNG VẬN TẢI THÀNH PHỐ HỒ CHÍ MINH" },
+    { "contains": "XÂY TL." },
+    { "contains": "BỘ TS." }
+  ]
+}
+```
+
+- Thuộc tính không ghi cho một khối thì không chấm.
+- `row` là nhãn, không phải số thứ tự: các khối cùng nhãn phải nằm trên cùng một hàng của bảng bố cục, ở đúng `column`.
+- `absent` liệt kê nhiễu không được xuất hiện (chữ con dấu). `block` khớp toàn bộ chữ của một khối; `contains` khớp một đoạn chữ ở bất kỳ đâu trong bản nháp.
+- Giá trị mong đợi sinh tự động cho mẫu gốc: `align` lấy từ `text-align` của đoạn, `lines` = số `<br>` + 1, `size` lấy từ CSS khi render so với chữ thân bài 13pt (`h1` 16pt → `larger`, `h2`/`h3`/`p` → `body`). Ô trong bảng chỉ được chấm có mặt hay không.
+- Trong bản nháp, loại cỡ chữ được đọc ngược từ thẻ: `h1` → `largest`, `h2` → `larger`, còn lại → `body`.
+
+### 4.4 Chấm điểm
+
+- Một bộ test Jest (`ocr-layout.corpus.spec.ts`) chạy `azureLayoutToPages` + `buildDraft` trên từng fixture, phân tích HTML, và chấm từng thuộc tính mong đợi là đúng/sai: **hàng/cột**, **căn lề**, **số dòng**, **loại cỡ chữ**, **không có nhiễu**, **có mặt** (tìm thấy anchor hay không), cùng với CER của chữ (dùng lại cách chuẩn hoá của `ocrbench/score.py`). Chữ tham chiếu để tính CER là chữ của chính mẫu với mẫu gốc, và file `gt.txt` viết tay, đã ẩn danh với bản scan thật.
+- Điểm được so với một baseline đã commit, `test/fixtures/scan/baseline.json`. Bộ test **thất bại nếu điểm của bất kỳ mẫu nào giảm**; khi điểm tăng thì tạo lại baseline trong cùng commit (`npm run scan:baseline`).
+- Commit đầu tiên ghi kết quả của code hiện tại làm baseline, để mỗi luật sau này đều thấy rõ tác dụng.
+
+## 5. Yêu cầu chức năng
+
+- **FR-L1. Xuống dòng.** Khối có các dòng căn giữa hoặc căn phải (hoặc là tiêu đề, phần đầu giấy, khối ký tên) giữ xuống dòng bằng `<br>`. Đoạn văn thân bài vẫn nối dòng như hiện tại. Ranh giới dòng lấy từ `pages[].lines`, ghép với paragraph theo span.
+- **FR-L2. Hàng và cột.**
+  - Các khối được gom thành một hàng khi phần chiều cao của chúng chồng lên nhau ít nhất 50% chiều cao của khối thấp hơn.
+  - Một hàng chỉ thành bảng bố cục khi có từ 2 khối trở lên, cách nhau một khoảng ngang ít nhất 5% chiều rộng vùng nội dung, và không khối nào rộng quá 60% chiều rộng đó.
+  - Các hàng liền nhau có cùng ranh giới cột (±5% chiều rộng nội dung) được gộp vào một bảng bố cục (lưới thông tin).
+  - Căn lề của một khối trong bảng bố cục được đo theo cột của nó, không theo cả trang.
+- **FR-L3. Mẫu văn bản hành chính** (chỉ khi trang có quốc hiệu):
+  - Phần đầu giấy: khối cơ quan nằm ngang hàng với quốc hiệu thành cột 1, quốc hiệu và tiêu ngữ thành cột 2, cả hai căn giữa.
+  - Khối ký tên: các dòng bắt đầu bằng `TL.`, `KT.`, `Q.`, `TM.` hoặc chức danh viết hoa, nằm dưới đoạn thân bài cuối cùng, ở nửa phải trang, được đưa vào cột phải của một bảng bố cục 2 cột, căn giữa.
+- **FR-L4. Chữ con dấu.** Bỏ một dòng khi (a) đường chân chữ xoay quá 10° so với góc chữ chủ đạo của trang, hoặc (b) dòng đó đè lên khung của một dòng khác quá 30% diện tích của chính nó và chiều cao chênh với dòng bị đè quá 25%. Chữ bị bỏ được liệt kê trong kết quả nháp (`droppedText`) để màn hình duyệt hiển thị; không bao giờ mất âm thầm.
+- **FR-L5. Loại cỡ chữ tương đối.** Chiều cao dòng trung vị của mỗi khối được so với chiều cao dòng trung vị của thân bài trên trang: `< 0.9` nhỏ hơn, `0.9–1.15` thân bài, `1.15–1.4` lớn hơn, `> 1.4` lớn nhất. `largest` → `<h1>`, `larger` → `<h2>`, còn lại theo luật hiện tại. Nếu engine trả về vai trò `title`/`sectionHeading` thì vai trò đó vẫn được ưu tiên khi chọn thẻ.
+
+## 6. Thay đổi mô hình dữ liệu (không phụ thuộc engine)
+
+```ts
+interface OcrLine { text: string; box: Box }            // box: chuẩn hoá 0..1 theo chiều rộng/cao trang
+interface Box { x0: number; y0: number; x1: number; y1: number; angle: number }
+
+type OcrBlock =
+  | { kind: 'title' | 'heading' | 'paragraph'; text: string; align: BlockAlign; lines: OcrLine[]; box: Box }
+  | { kind: 'table'; rows: number; cols: number; cells: OcrTableCell[]; box: Box };
+```
+
+Toạ độ được chuẩn hoá theo trang để các luật sau này không phụ thuộc độ phân giải (nguyên tắc 2). `align` được giữ để tương thích; các luật mới tính căn lề từ `box`.
+
+## 7. Thay đổi HTML và editor
+
+Bảng bố cục là một `<table>` bình thường được đánh dấu là bố cục để hiển thị không viền:
+
+- `buildDraft` xuất `<table class="layout">` với mỗi cột một `<col>` (độ rộng px lấy từ ranh giới cột, sanitizer đã cho phép).
+- Sanitizer: cho phép `class` trên `table` với đúng một giá trị `layout`.
+- Tiptap: mở rộng extension Table có sẵn với attribute `layout`, đọc từ và xuất ra `class="layout"` (không thêm package).
+- CSS: `.paper table.layout td, .paper table.layout th { border: none; padding: 0 4px; }`.
+- Xuất Word (`html-to-docx`): kiểm tra bảng bố cục được xuất không viền; nếu không, thêm style viền inline cần thiết chỉ ở bước xuất. Đây là một tiêu chí nghiệm thu.
+- `<br>` trong `<p>` đã được sanitizer cho phép và Tiptap hỗ trợ (HardBreak).
+- Response API: thêm `droppedText: string[]` vào kết quả nháp scan (chỉ thêm; các trường hiện có giữ nguyên).
+
+## 8. Tiêu chí nghiệm thu
+
+1. Bộ test đánh giá chạy trong `npm test` mà không cần mạng, và baseline từ code hiện tại được commit trước tiên.
+2. Mẫu NVQS: phần đầu giấy 2 cột, tiêu đề 2 dòng, lưới thông tin 2 cột, khối ký tên ở cột phải, không có chữ con dấu nào trong `absent`.
+3. Không mẫu gốc nào (bản sạch hay bản làm xấu) có điểm thấp hơn baseline ở bất kỳ thuộc tính nào; CER của chữ không tăng.
+4. Bảng bố cục đi qua trọn vòng: bản nháp → editor → lưu thành `.docx` → xem trước, không hiện viền.
+5. Các test unit và e2e hiện có của `scan/` vẫn pass, trừ các test đang kiểm tra HTML phẳng kiểu cũ; những test đó được sửa trong cùng commit và ghi rõ lý do.
+
+## 9. Quyền riêng tư
+
+Bản scan NVQS chứa họ tên, mã số, ngày sinh và nơi thường trú của một sinh viên thật.
+- Ảnh không bao giờ được commit (vẫn nằm trong thư mục `storage/` đã bị git bỏ qua).
+- Trước khi commit `analyze.json` của ảnh này, script ghi kết quả thay các giá trị cá nhân bằng giá trị giả **cùng độ dài** (để offset span của Azure vẫn đúng), dùng một bảng thay thế lưu ngoài repo.
+- Quy tắc này áp dụng cho mọi bản scan thật được thêm sau này.
+
+## 10. Quyết định (2026-12-04)
+
+1. **D1 – `styleFont`: không làm.** Không dùng add-on trả phí của Azure. Định dạng chỉ đến từ cách miễn phí: quy tắc văn bản hành chính (quốc hiệu và tiêu ngữ in đậm) và admin tự chỉnh trong Tiptap.
+2. **D2 – cỡ chữ chính xác: không làm.** Phân loại cỡ chữ tương đối (FR-L5) là đủ.
+3. **D3 – chỗ trống từ giấy đã điền: hoãn** đến cuối, dưới dạng tuỳ chọn bật/tắt khi bố cục đã ổn định (ticket 8).
+4. **Thêm bản scan thật: đồng ý.** Ticket 1 hoàn thành với 15 mẫu chuẩn; sau đó nhóm bổ sung 5–10 bản scan thật vào `test/fixtures/scan/`.
+
+## 11. Ticket
+
+Các file trong [issues/](issues/).
+
+1. Bộ công cụ đánh giá: script render và ghi kết quả OCR, ẩn danh hoá, `expected.json` cho 15 mẫu, bộ test chấm điểm, baseline từ code hiện tại.
+2. Hình học không phụ thuộc engine: `OcrLine`/`Box` trong `ocr.types.ts`, mapper đọc `lines`/`unit`/`height`.
+3. FR-L1 xuống dòng.
+4. FR-L4 lọc chữ con dấu + `droppedText`.
+5. FR-L2 hàng/cột + bảng bố cục (backend, sanitizer, Tiptap, CSS, kiểm tra xuất Word).
+6. FR-L3 mẫu văn bản hành chính.
+7. FR-L5 loại cỡ chữ tương đối.
+8. (Làm sau, tuỳ chọn) D3 chỗ trống từ giấy đã điền.
+
+Các ticket 3–8 đều cập nhật baseline và không được làm giảm điểm của mẫu nào.
+
+## Comments

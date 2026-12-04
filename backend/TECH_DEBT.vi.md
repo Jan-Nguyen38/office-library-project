@@ -15,7 +15,7 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 | `auth` | ✅ Đã xong | 2026-12-04 | Xem chi tiết bên dưới |
 | Lớp `common` (hạ tầng dùng chung) | ✅ Đã xong | 2026-12-04 | Xem chi tiết bên dưới |
 | `documents` | ⏳ Chưa bắt đầu | | |
-| `templates` (gồm `scan/`) | ⏳ Chưa bắt đầu | | |
+| `templates` (gồm `scan/`) | 🚧 Đang làm | 2026-12-04 | Giữ bố cục bản scan: xong ticket 01, xem bên dưới |
 
 ## ✅ `users` (xong ngày 2026-12-04)
 
@@ -76,11 +76,30 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 - `@nestjs/observe`: chỉ `ObserveInstrument` được nối vào `main.ts`; `ObserveModule.forRoot()` chưa có trong `imports` nên agent APM không ghi và không gửi telemetry. Bật nó là quyết định gửi dữ liệu ra dịch vụ ngoài (cần `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET`, nên kèm `enabled` theo môi trường).
 - `PORT` vẫn đọc qua `process.env` trong `main.ts` (trước khi có `ConfigService`), nhưng giờ đã được validate.
 
+## 🚧 Giữ bố cục bản scan (spec `.scratch/scan-layout-fidelity/`)
+
+| Ticket | Trạng thái | Ngày |
+|---|---|---|
+| 01 Bộ công cụ đánh giá và baseline | ✅ Đã xong | 2026-12-04 |
+| 02 Hình học không phụ thuộc engine | ⏳ Chưa bắt đầu | |
+| 03–07 Các luật bố cục (xuống dòng, lọc con dấu, bảng bố cục, mẫu hành chính, loại cỡ chữ) | ⏳ Chưa bắt đầu | |
+| 08 Chỗ trống từ giấy đã điền (tuỳ chọn, làm sau) | ⏳ Chưa bắt đầu | |
+
+**Ticket 01 đã xong**
+- 15 mẫu đã ghi trong `test/fixtures/scan/` (14 bản render từ mẫu gốc, 1 bản scan thật đã ẩn danh); `ocr-layout.corpus.spec.ts` thất bại nếu điểm của bất kỳ mẫu nào thấp hơn `baseline.json`.
+- Tách `docxToHtml` khỏi `TemplatesService` (`templates/docx-to-html.ts`); engine Azure có thêm `analyzeAll`/`analyzeRange` và hàm thuần `pagesFromChunks`. Hành vi không đổi.
+- Baseline của bản scan NVQS: có mặt 20/21, căn lề 16/21, số dòng 4/9, cỡ chữ 7/8, cột 0/12, không nhiễu 0/3, CER 0,0706.
+- Dữ liệu cá nhân: tên thật còn sót trong `azure-layout.mapper.spec.ts` đã được thay bằng tên giả cùng độ dài (vẫn còn trong lịch sử git cũ).
+
+**Còn lại / cần theo dõi**
+- Luật lọc con dấu FR-L4 như đang viết bỏ sót chữ "XÂY" (chỉ nghiêng 1,2°); xem ticket 04.
+- Các mẫu gốc đã đạt điểm cao nên chủ yếu dùng để chống thụt lùi; nhóm sẽ bổ sung thêm 5–10 bản scan thật.
+
 ## Nợ kỹ thuật khác (phát hiện khi refactor `users`, `auth` và `common`)
 
 | Vị trí | Vấn đề | Mức độ |
 |---|---|---|
 | CI | Chưa có pipeline chạy `npm run typecheck`, `npm test`, `npm run test:e2e` cho mỗi PR | Trung bình |
-| `src/modules/templates/templates.service.ts:65,71` | oxlint `no-misused-spread`: spread instance của class | Thấp |
+| `src/modules/templates/templates.service.ts:32,38` | oxlint `no-misused-spread`: spread instance của class | Thấp |
 | `src/modules/documents/documents.service.ts:62` | oxlint `no-misused-spread` | Thấp |
-| `src/modules/templates/templates.service.ts:195` | Tham số `updateTemplateDto` không được dùng | Thấp |
+| `src/modules/templates/templates.service.ts:157` | Tham số `updateTemplateDto` không được dùng | Thấp |
