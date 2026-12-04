@@ -30,3 +30,6 @@ Thumbs.db
 
 # Scan drafts (temporary OCR uploads, deleted after 24 h)
 backend/storage/scan-drafts/
+
+# Scan corpus work files: rendered/real scan images and the anonymisation map (personal data, never committed)
+backend/storage/scan-corpus/

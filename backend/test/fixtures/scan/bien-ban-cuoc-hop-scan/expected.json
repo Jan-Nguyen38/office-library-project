@@ -1,0 +1,97 @@
+{
+  "blocks": [
+    {
+      "anchor": "BIÊN BẢN CUỘC HỌP",
+      "align": "center",
+      "lines": 1,
+      "size": "larger"
+    },
+    {
+      "anchor": "I. Thời gian, địa",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Thời gian: ngày /",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Địa điểm:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "II. Thành phần tham",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Chủ trì: -",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Thư ký:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Thành viên:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "III. Nội dung cuộc",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Ý kiến:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "IV. Kết luận và phân",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Công việc"
+    },
+    {
+      "anchor": "Người phụ trách"
+    },
+    {
+      "anchor": "Hạn hoàn thành"
+    },
+    {
+      "anchor": "Cuộc họp kết thúc",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "THƯ KÝ"
+    },
+    {
+      "anchor": "CHỦ TRÌ"
+    },
+    {
+      "anchor": "(Ký, ghi rõ họ tên)"
+    },
+    {
+      "anchor": "(Ký, ghi rõ họ tên)"
+    }
+  ]
+}

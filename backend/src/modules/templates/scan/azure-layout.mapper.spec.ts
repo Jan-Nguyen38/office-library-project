@@ -79,26 +79,26 @@ describe('azureLayoutToPages', () => {
         { content: 'w', confidence: 0.065, span: { offset: 845, length: 1 } },
         { content: 'TS.', confidence: 0.99, span: { offset: 847, length: 3 } },
       ] }],
-      paragraphs: [{ content: 'BỘ w TS. Đặng Nhân Cách', spans: [{ offset: 842, length: 23 }], boundingRegions: [{ pageNumber: 1 }] }],
+      paragraphs: [{ content: 'BỘ w TS. Phan Quốc Việt', spans: [{ offset: 842, length: 23 }], boundingRegions: [{ pageNumber: 1 }] }],
       styles: [{ isHandwritten: true, confidence, spans: [{ offset: 845, length: 1 }] }],
       ...extra,
     });
 
     it('removes handwritten strokes from the text and from the reviewed words', () => {
       const [page] = azureLayoutToPages(signed(0.8));
-      expect(page.blocks[0]).toMatchObject({ text: 'BỘ TS. Đặng Nhân Cách' });
+      expect(page.blocks[0]).toMatchObject({ text: 'BỘ TS. Phan Quốc Việt' });
       expect(page.words.map((w) => w.text)).toEqual(['BỘ', 'TS.']);
     });
 
     it('keeps the text when the handwriting flag is unsure', () => {
-      expect(azureLayoutToPages(signed(0.6))[0].blocks[0]).toMatchObject({ text: 'BỘ w TS. Đặng Nhân Cách' });
+      expect(azureLayoutToPages(signed(0.6))[0].blocks[0]).toMatchObject({ text: 'BỘ w TS. Phan Quốc Việt' });
     });
 
     it('keeps the text when offsets cannot be mapped safely', () => {
       const twoSpans = signed(0.9, {
-        paragraphs: [{ content: 'BỘ w TS. Đặng Nhân Cách', spans: [{ offset: 842, length: 10 }, { offset: 900, length: 13 }], boundingRegions: [{ pageNumber: 1 }] }],
+        paragraphs: [{ content: 'BỘ w TS. Phan Quốc Việt', spans: [{ offset: 842, length: 10 }, { offset: 900, length: 13 }], boundingRegions: [{ pageNumber: 1 }] }],
       });
-      expect(azureLayoutToPages(twoSpans)[0].blocks[0]).toMatchObject({ text: 'BỘ w TS. Đặng Nhân Cách' });
+      expect(azureLayoutToPages(twoSpans)[0].blocks[0]).toMatchObject({ text: 'BỘ w TS. Phan Quốc Việt' });
     });
 
     it('drops a paragraph that was only a signature, and cleans table cells', () => {

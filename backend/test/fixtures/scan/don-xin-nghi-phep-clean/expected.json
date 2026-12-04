@@ -1,0 +1,88 @@
+{
+  "blocks": [
+    {
+      "anchor": "CỘNG HÒA XÃ HỘI CHỦ",
+      "align": "center",
+      "lines": 2,
+      "size": "body"
+    },
+    {
+      "anchor": ", ngày tháng năm",
+      "align": "right",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "ĐƠN XIN NGHỈ PHÉP",
+      "align": "center",
+      "lines": 1,
+      "size": "larger"
+    },
+    {
+      "anchor": "Kính gửi: Ban Giám",
+      "align": "center",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Tôi tên là:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Chức vụ: - Bộ phận:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Nay tôi làm đơn này",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Lý do:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Trong thời gian nghỉ,",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Công việc: - Người",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Số điện thoại liên",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Tôi xin cam kết hoàn",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Trưởng bộ phận"
+    },
+    {
+      "anchor": "Người làm đơn"
+    },
+    {
+      "anchor": "(Ký, ghi rõ họ tên)"
+    },
+    {
+      "anchor": "(Ký, ghi rõ họ tên)"
+    }
+  ]
+}
