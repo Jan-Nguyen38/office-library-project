@@ -45,5 +45,7 @@ export interface IScanDraft {
     lowConfidenceWords: string[];
     lowConfidenceCount: number;
     suggestedBlanks: string[];
+    // Stamp/seal text the backend left out of the draft. Missing on drafts made before this field existed.
+    droppedText?: string[];
   };
 }

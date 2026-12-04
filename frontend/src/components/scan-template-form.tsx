@@ -282,6 +282,9 @@ function ScanReview({ draft, categories, onCancel, onCommitted }: {
                                 ? <>Chỗ trống gợi ý: {result.suggestedBlanks.map((b) => `[${b}]`).join(', ')}. Sửa chữ trong ngoặc để đổi tên, ví dụ [Chỗ trống 1] → [Ngày sinh].</>
                                 : 'Không tìm thấy chỗ trống nào. Dùng nút "Chèn chỗ trống" để thêm.'}
                         </div>
+                        {!!result.droppedText?.length && (
+                            <div>Đã bỏ qua chữ trong con dấu/chữ ký: {result.droppedText.join(', ')}. Nếu cần, hãy gõ lại vào bản nháp.</div>
+                        )}
                     </>
                 }
             />
