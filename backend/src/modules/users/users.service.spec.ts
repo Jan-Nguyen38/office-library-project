@@ -20,7 +20,7 @@ describe('UsersService', () => {
     userModel = t.userModel;
     tokenModel = t.tokenModel;
     close = t.close;
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await close?.();

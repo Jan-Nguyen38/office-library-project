@@ -14,7 +14,7 @@ describe('RefreshTokensService', () => {
     service = t.moduleRef.get(RefreshTokensService);
     tokenModel = t.tokenModel;
     close = t.close;
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await close?.();

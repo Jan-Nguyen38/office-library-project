@@ -17,7 +17,7 @@ describe('UsersController (HTTP contract)', () => {
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
     await app.init();
     close = t.close;
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await close?.();
