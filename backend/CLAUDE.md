@@ -38,3 +38,13 @@ Khi được yêu cầu dọn dẹp một module:
 - Dùng chung trong `src/common/`: `BaseRepository<T>` + `LeanDocument<T>`, `ParseObjectIdPipe` (message tuỳ chỉnh qua constructor, mặc định `'Invalid ID'`), `toObjectId` / `isDuplicateKeyError`.
 - Module mẫu đã refactor theo kiến trúc này: `src/modules/users` (repositories/, users.constants.ts, users.mapper.ts). Test integration của module dựng bằng `test/helpers/users-testing-module.ts`.
 - Mongoose 9: dùng `returnDocument: 'after'` thay cho option `new: true` (đã deprecated).
+- Hướng phụ thuộc giữa module: chỉ `auth → users`, **không bao giờ** `users → auth` (ví dụ `REFRESH_TTL_MS` nằm ở `users.constants.ts`, `auth.constants.ts` re-export lại).
+
+# NGOẠI LỆ ĐÃ DUYỆT
+- **Query của `GET /auth/google/callback` không dùng DTO.** Google gửi thêm tham số không cố định (`scope`, `authuser`, `hd`, `prompt`, `iss`…), mà `ValidationPipe` global bật `forbidNonWhitelisted` sẽ từ chối chúng và làm hỏng đăng nhập. Thay vào đó dùng hàm parse có kiểu `parseCallback()` trong `modules/auth/utils/oauth-tx.ts` (có unit test). Route nào khác nhận tham số từ bên thứ ba cũng làm theo cách này.
+
+# ĐÁNH ĐỔI THIẾT KẾ CỦA AUTH (đã chấp nhận, đừng "sửa" khi chưa hỏi)
+- **Rate limit đăng nhập theo IP (20 lần/phút/route):** cả văn phòng sau một địa chỉ NAT dùng chung hạn mức này. Chấp nhận vì đăng nhập hiếm (phiên kéo dài 7 ngày nhờ refresh). `/auth/refresh` thì giới hạn theo token (30/phút) cộng trần theo IP (300/phút) để không phạt NAT.
+- **`ADMIN_EMAILS` chỉ nâng quyền, không bao giờ hạ:** người có tên trong danh sách sẽ được nâng lại thành admin ở lần đăng nhập kế tiếp, kể cả khi admin khác đã hạ quyền họ. Muốn hạ vĩnh viễn thì phải xoá email đó khỏi `ADMIN_EMAILS` trước.
+- **Access token vẫn hợp lệ sau logout tối đa 15 phút** (JWT không thu hồi được; logout chỉ thu hồi refresh token). User bị disable hoặc hạ quyền mất quyền sau tối đa ~30 giây (cache `UserCacheService` theo từng process).
+- **Rate limit lưu trong bộ nhớ từng process** (`FixedWindow`, có giới hạn cứng số key): chạy nhiều instance thì hạn mức nhân theo số instance.
