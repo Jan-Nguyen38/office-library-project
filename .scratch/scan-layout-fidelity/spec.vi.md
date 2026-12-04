@@ -116,11 +116,14 @@ Mỗi mẫu có một file `expected.json`: danh sách khối theo thứ tự, m
   - Quốc hiệu và tiêu ngữ trong cùng một khối được xuất thành `<strong>…</strong><br><strong><u>…</u></strong>`, giống các mẫu gốc.
   - Vùng nội dung tính cả bảng (không tính bảng thì một tiêu đề căn giữa có thể là dòng rộng nhất và bị coi là căn phải).
   - **Không dùng chiều cao dòng** (bản nháp đầu được duyệt tách khi tỉ lệ chiều cao ≥ 1,15). Đo trên corpus: các dòng cùng cỡ chữ chênh nhau tới 1,17 lần trên bản render sạch (chữ hoa có dấu chồng so với chữ thường), và tới 1,68 lần trên bản scan nghiêng (khung bao theo trục của một dòng nghiêng cao lên theo độ dài dòng), trùng với khoảng chênh của tiêu đề 16pt trên chữ 13pt (1,17–1,25 lần). Luật chiều cao đã tách nhầm quốc hiệu khỏi tiêu ngữ ở `don-xin-nghi-phep`.
-- **FR-L2. Hàng và cột.**
+- **FR-L2. Hàng và cột** (cài đặt trong `scan/layout-table.ts`, ticket 05; chạy sau FR-L4 và bước tách khối của FR-L1).
   - Các khối được gom thành một hàng khi phần chiều cao của chúng chồng lên nhau ít nhất 50% chiều cao của khối thấp hơn.
-  - Một hàng chỉ thành bảng bố cục khi có từ 2 khối trở lên, cách nhau một khoảng ngang ít nhất 5% chiều rộng vùng nội dung, và không khối nào rộng quá 60% chiều rộng đó.
-  - Các hàng liền nhau có cùng ranh giới cột (±5% chiều rộng nội dung) được gộp vào một bảng bố cục (lưới thông tin).
-  - Căn lề của một khối trong bảng bố cục được đo theo cột của nó, không theo cả trang.
+  - Một hàng chỉ thành bảng bố cục khi có từ 2 khối trở lên, cách nhau một khoảng ngang ít nhất **2%** chiều rộng vùng nội dung (ngưỡng 5% của bản nháp đầu bỏ sót phần đầu giấy NVQS, vốn có hai cột cách nhau 2,8%; Azure chỉ trả về hai paragraph trên cùng một dòng khi giữa chúng có khoảng trống thấy được), và không khối nào rộng quá 60% chiều rộng đó.
+  - Các hàng liền nhau có cùng điểm bắt đầu cột (±5% chiều rộng nội dung) được gộp vào một bảng bố cục (lưới thông tin). Một khối đứng riêng nằm giữa hai hàng của bảng được đưa vào bảng khi nó nằm gọn trong một cột (các ô còn lại để trống); khối đứng riêng sau hàng cuối thì không.
+  - Bảng được đặt ở vị trí của khối đầu tiên của nó theo thứ tự đọc. Phạm vi mỗi cột chạy từ điểm bắt đầu của cột đó tới điểm bắt đầu của cột kế tiếp (cột đầu tính từ mép trái vùng nội dung, cột cuối tới mép phải).
+  - Căn lề của một khối trong bảng bố cục được đo theo cột của nó, không theo cả trang; việc nhận biết đoạn tự xuống dòng (FR-L1) cũng vậy.
+  - Khối có các dòng giữ riêng (FR-L1) lấy căn lề mà đa số các dòng của nó có; dòng rộng hết khổ không tính. Áp dụng cả trên trang lẫn trong ô.
+  - Trong ô bảng, luật "dòng IN HOA ở đầu trang chưa có tiêu đề là đề mục lớn" không áp dụng: các cột phần đầu giấy (tên cơ quan, chức danh ký) không bao giờ là tiêu đề văn bản.
 - **FR-L3. Mẫu văn bản hành chính** (chỉ khi trang có quốc hiệu):
   - Phần đầu giấy: khối cơ quan nằm ngang hàng với quốc hiệu thành cột 1, quốc hiệu và tiêu ngữ thành cột 2, cả hai căn giữa.
   - Khối ký tên: các dòng bắt đầu bằng `TL.`, `KT.`, `Q.`, `TM.` hoặc chức danh viết hoa, nằm dưới đoạn thân bài cuối cùng, ở nửa phải trang, được đưa vào cột phải của một bảng bố cục 2 cột, căn giữa.
@@ -148,11 +151,13 @@ Toạ độ được chuẩn hoá theo trang để các luật sau này không p
 
 Bảng bố cục là một `<table>` bình thường được đánh dấu là bố cục để hiển thị không viền:
 
-- `buildDraft` xuất `<table class="layout">` với mỗi cột một `<col>` (độ rộng px lấy từ ranh giới cột, sanitizer đã cho phép).
-- Sanitizer: cho phép `class` trên `table` với đúng một giá trị `layout`.
-- Tiptap: mở rộng extension Table có sẵn với attribute `layout`, đọc từ và xuất ra `class="layout"` (không thêm package).
-- CSS: `.paper table.layout td, .paper table.layout th { border: none; padding: 0 4px; }`.
-- Xuất Word (`html-to-docx`): kiểm tra bảng bố cục được xuất không viền; nếu không, thêm style viền inline cần thiết chỉ ở bước xuất. Đây là một tiêu chí nghiệm thu.
+- `buildDraft` xuất `<table class="layout">` với độ rộng cột đặt bằng `colwidth` (px, trên chiều rộng chữ 605 px của trang A4) ở từng ô, đúng thứ Tiptap đọc; ô trống chứa `<p></p>`.
+- Sanitizer của backend: `allowedClasses: { table: ['layout'] }` (mọi class khác, và class trên mọi thẻ khác, đều bị xoá). DOMPurify ở frontend vốn đã giữ class.
+- Tiptap (`frontend/src/components/layout-table.ts`): extension Table có thêm attribute `layout`, đọc từ và ghi ra `class="layout"`, cùng một node view gắn class lên bảng nó vẽ (`TableView` mặc định không chép attribute nào). Cả hai editor đều dùng. Không thêm package.
+- CSS: `.paper table.layout td, .paper table.layout th { border: none; padding: 0 4px; vertical-align: top; }`; chỉ trong editor có thêm viền nét đứt nhạt để thấy các ô (bỏ khi in).
+- **Vòng lưu–đọc Word (ticket 05b).** `html-to-docx` không ghi được bảng không viền (`border: 0` vẫn sinh viền ô kiểu single), và mammoth bỏ viền khi đọc vào. `common/utils/docx.ts`, dùng `jszip` (đã duyệt làm dependency trực tiếp; vốn đã được cài qua mammoth và html-to-docx):
+  - `htmlToDocx` (dùng khi lưu mẫu từ scan và khi xuất Word tài liệu) đặt viền bảng và viền ô của mỗi bảng bố cục thành `w:val="nil"`, là bảng không viền chuẩn của Word, ghép bảng HTML với bảng Word theo thứ tự trong văn bản; khi không khớp một-một (bảng lồng nhau), giữ cách xuất thường.
+  - `docxLayoutTables` cho biết bảng Word nào có toàn bộ viền là nil; `docxToHtml` gắn `class="layout"` cho các bảng đó. Bảng không có viền tường minh (bản xuất cũ, mẫu Word) vẫn là bảng thường.
 - `<br>` trong `<p>` đã được sanitizer cho phép và Tiptap hỗ trợ (HardBreak).
 - Response API: thêm `droppedText: string[]` vào kết quả nháp scan (chỉ thêm; các trường hiện có giữ nguyên).
 

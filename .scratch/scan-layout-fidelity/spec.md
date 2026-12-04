@@ -116,11 +116,14 @@ Each sample has an `expected.json`: an ordered list of blocks identified by a sh
   - National name and motto in one block render as `<strong>…</strong><br><strong><u>…</u></strong>`, like the source templates.
   - The content box includes tables (without them a centred title could be the widest text and look right-aligned).
   - **Line height is not used** (the approved first draft split at a ≥ 1.15 height ratio). Measured on the corpus: same-size lines differ by up to 1.17× on clean renders (capitals with stacked diacritics vs lower case), and up to 1.68× on skewed scans (the axis-aligned box of a tilted line grows with its width), which overlaps a 16pt title over 13pt text (1.17–1.25×). The height rule split the national name from the motto in `don-xin-nghi-phep`.
-- **FR-L2. Rows and columns.**
+- **FR-L2. Rows and columns** (implemented in `scan/layout-table.ts`, ticket 05; runs after FR-L4 and the FR-L1 split).
   - Blocks are grouped into rows when their vertical extents overlap by at least 50% of the smaller block's height.
-  - A row becomes a layout table only when it has 2 or more blocks separated by a horizontal gap of at least 5% of the content-box width, and none of its blocks spans more than 60% of that width.
-  - Consecutive rows with the same column boundaries (±5% of the content width) are merged into one layout table (field grids).
-  - Alignment of a block inside a layout table is measured against its column, not the page.
+  - A row becomes a layout table only when it has 2 or more blocks separated by a horizontal gap of at least **2%** of the content width (the first draft's 5% missed the NVQS header, whose columns are 2.8% apart; Azure only returns two paragraphs on one line when a visible gap separates them), and none of its blocks spans more than 60% of that width.
+  - Consecutive rows with the same column starts (±5% of the content width) are merged into one layout table (field grids). A lone block between two rows of a table joins it when it fits inside one column (its other cells stay empty); a lone block after the last row does not.
+  - The table is placed where its first block was in reading order. Column ranges run from each column's start to the next one (the first from the content's left edge, the last to its right edge).
+  - Alignment of a block inside a layout table is measured against its column, not the page; wrapping (FR-L1) too.
+  - A block whose lines stay apart (FR-L1) takes the alignment most of its lines have; full-width lines abstain. This applies on the page as well as in cells.
+  - Inside a cell, the "capitals near the top of a page without a title" heading rule does not apply: header columns (agency name, signature title) are never the document title.
 - **FR-L3. Administrative document patterns** (only when the national name is found on the page):
   - Header: the agency block level with the national name becomes column 1, the national name and motto column 2, both centred.
   - Signature block: lines starting with `TL.`, `KT.`, `Q.`, `TM.` or a title in capitals below the last body paragraph, in the right half of the page, go into the right column of a two-column layout table, centred.
@@ -148,11 +151,13 @@ Coordinates are normalised to the page so later rules are resolution-independent
 
 The layout table is a normal `<table>` marked as layout so it renders without borders:
 
-- `buildDraft` emits `<table class="layout">` with one `<col>` per column (widths in px from the column boundaries, already allowed by the sanitizer).
-- Sanitizer: allow `class` on `table` with the single value `layout`.
-- Tiptap: extend the existing Table extension with a `layout` attribute parsed from/rendered to `class="layout"` (no new package).
-- CSS: `.paper table.layout td, .paper table.layout th { border: none; padding: 0 4px; }`.
-- Word export (`html-to-docx`): verify that layout tables export without borders; if not, add the needed inline border styles in the export path only. This is part of the acceptance criteria.
+- `buildDraft` emits `<table class="layout">` with the column widths as `colwidth` (px, of the 605 px text width of the A4 page) on each cell, which is what Tiptap reads; empty cells hold `<p></p>`.
+- Backend sanitizer: `allowedClasses: { table: ['layout'] }` (any other class, and the class on any other tag, is removed). The frontend's DOMPurify keeps classes already.
+- Tiptap (`frontend/src/components/layout-table.ts`): the Table extension gets a `layout` attribute read from/written to `class="layout"`, and a node view that sets the class on the table it draws (the default `TableView` copies no attribute). Used by both editors. No new package.
+- CSS: `.paper table.layout td, .paper table.layout th { border: none; padding: 0 4px; vertical-align: top; }`; inside the editor only, a faint dashed outline shows the cells (removed in print).
+- **Word round trip (ticket 05b).** `html-to-docx` cannot write a borderless table (`border: 0` still gives single cell borders), and mammoth drops borders on import. `common/utils/docx.ts`, using `jszip` (approved as a direct dependency; already installed through mammoth and html-to-docx):
+  - `htmlToDocx` (used by the scan commit and the document Word export) sets the table and cell borders of each layout table to `w:val="nil"`, Word's standard borderless table, matching HTML and Word tables by document order; when they don't line up one-to-one (nested tables), the plain export is kept.
+  - `docxLayoutTables` reports which Word tables have all-nil borders; `docxToHtml` gives those tables `class="layout"`. Tables without explicit borders (older exports, Word templates) stay ordinary tables.
 - `<br>` inside `<p>` is already allowed and supported by Tiptap (HardBreak).
 - API response: `droppedText: string[]` is added to the scan draft result (additive; existing fields unchanged).
 

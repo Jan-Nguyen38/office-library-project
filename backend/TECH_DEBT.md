@@ -15,7 +15,7 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 | `auth` | ✅ Done | 2026-12-04 | See details below |
 | `common` layer (shared infrastructure) | ✅ Done | 2026-12-04 | See details below |
 | `documents` | ⏳ Not started | | |
-| `templates` (including `scan/`) | 🚧 In progress | 2026-12-04 | Scan layout fidelity: tickets 01–04 done, see below |
+| `templates` (including `scan/`) | 🚧 In progress | 2026-12-04 | Scan layout fidelity: tickets 01–05 done, see below |
 
 ## ✅ `users` (done 2026-12-04)
 
@@ -84,7 +84,8 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 | 02 Engine-neutral geometry | ✅ Done | 2026-12-04 |
 | 03 FR-L1 line breaks | ✅ Done | 2026-12-04 |
 | 04 FR-L4 stamp filter + droppedText | ✅ Done | 2026-12-04 |
-| 05–07 Layout rules (layout table, admin patterns, size class) | ⏳ Not started | |
+| 05 FR-L2 layout table + Word round trip | ✅ Done | 2026-12-04 |
+| 06–07 Layout rules (admin patterns, size class) | ⏳ Not started | |
 | 08 Blanks from a filled form (opt-in, later) | ⏳ Not started | |
 
 **Ticket 01 done**
