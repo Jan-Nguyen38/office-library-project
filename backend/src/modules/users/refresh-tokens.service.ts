@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { createHash, randomBytes, randomUUID } from 'crypto';
-import { REFRESH_TTL_MS } from '../auth/cookies';
+import { REFRESH_TTL_MS } from './users.constants';
 import { FixedWindow } from '../../core/fixed-window';
 import { LeanRefreshToken, RefreshTokenRepository } from './repositories/refresh-token.repository';
 
