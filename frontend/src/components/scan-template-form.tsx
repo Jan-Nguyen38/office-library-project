@@ -7,7 +7,7 @@ import { Alert, AutoComplete, Button, Col, Form, Image, Input, Modal, Progress, 
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
-import Table from "@tiptap/extension-table";
+import { LayoutTable } from "./layout-table";
 import TableRow from "@tiptap/extension-table-row";
 import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
@@ -204,7 +204,7 @@ function ScanReview({ draft, categories, onCancel, onCommitted }: {
         extensions: [
             StarterKit,
             Underline,
-            Table.configure({ resizable: true }),
+            LayoutTable,
             TableRow,
             TableHeader,
             TableCell,

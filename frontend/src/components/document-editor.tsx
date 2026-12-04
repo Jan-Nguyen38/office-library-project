@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
-import Table from "@tiptap/extension-table";
+import { LayoutTable } from "./layout-table";
 import TableRow from "@tiptap/extension-table-row";
 import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
@@ -74,7 +74,7 @@ export default function DocumentEditor({
     extensions: [
       StarterKit,
       Underline,
-      Table.configure({ resizable: true }),
+      LayoutTable,
       TableRow,
       TableHeader,
       TableCell,
