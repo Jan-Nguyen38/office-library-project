@@ -176,7 +176,8 @@ describe('Templates from scans (e2e)', () => {
     }];
     const id = (await upload(PNG, 'header.png').expect(201)).body.data.draftId;
     const draft = await waitForDraft(id);
-    expect(draft.result.html).toMatch(/^<table class="layout"><tbody><tr><td colwidth="\d+"><p>Trường Đại học Giao thông<\/p><\/td>/);
+    // The row holding the national name is centred (FR-L3)
+    expect(draft.result.html).toMatch(/^<table class="layout"><tbody><tr><td colwidth="\d+"><p style="text-align:center">Trường Đại học Giao thông<\/p><\/td>/);
 
     const commit = await as(admin, request(server).post(`/templates/scan/${id}/commit`))
       .field('name', 'Mẫu có phần đầu hai cột')

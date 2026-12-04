@@ -1,7 +1,7 @@
 // FR-L2 (spec .scratch/scan-layout-fidelity §5): side-by-side blocks become a borderless layout table.
 // Engine-neutral, thresholds relative to the content width; a block without a box is never moved.
 import { Range } from './layout-rules';
-import { Box, OcrBlock, OcrTextBlock } from './ocr.types';
+import { BlockAlign, Box, OcrBlock, OcrTextBlock } from './ocr.types';
 
 // Measured on the corpus: the NVQS header columns are 2.8% of the content width apart (the spec's first 5%
 // missed them); Azure only returns two paragraphs on one line when there is a visible gap between them.
@@ -12,12 +12,17 @@ const ROW_OVERLAP = 0.5; // of the shorter block's height
 // Text width of the editor's A4 page (.paper: 210mm minus 30mm + 20mm margins) at 96 px/in
 const PAGE_TEXT_PX = 605;
 
-type Placed = OcrTextBlock & { box: Box };
+export type Placed = OcrTextBlock & { box: Box };
+
+// One cell: its blocks top to bottom (none = empty cell) and, for Decree 30 patterns, an imposed alignment
+export interface LayoutCell {
+  blocks: Placed[];
+  align?: BlockAlign;
+}
 
 export interface LayoutTable {
   kind: 'layout';
-  // rows[r][c]: the block in that cell, or null for an empty cell
-  rows: Array<Array<Placed | null>>;
+  rows: LayoutCell[][];
   // Horizontal range of each column, used to measure alignment inside it
   columns: Range[];
   // Column widths in px for the editor (Tiptap colwidth)
@@ -25,8 +30,10 @@ export interface LayoutTable {
 }
 
 export interface Item<T> { item: T; i: number }
+// What a page is made of once layout rules ran: blocks and layout tables, in reading order
+export type Piece = OcrBlock | LayoutTable;
 
-const placed = (b: OcrBlock): b is Placed => b.kind !== 'table' && b.box !== undefined;
+export const placed = (b: Piece): b is Placed => b.kind !== 'table' && b.kind !== 'layout' && b.box !== undefined;
 
 const sameRow = (a: Placed, b: Placed) => {
   const shared = Math.min(a.box.y1, b.box.y1) - Math.max(a.box.y0, b.box.y0);
@@ -88,28 +95,35 @@ function tableOf(group: Group, content: Range): LayoutTable {
   const n = group.starts.length;
   const columns = group.starts.map((s, k) => ({ min: k === 0 ? content.min : s, max: group.starts[k + 1] ?? content.max }));
   const rows = group.rows.map((row) => {
-    const cells: Array<Placed | null> = Array.from({ length: n }, () => null);
-    if (row.length === n) row.forEach((b, k) => (cells[k] = b));
-    else cells[columnOf(row[0], group.starts, content)] = row[0];
+    const cells: LayoutCell[] = Array.from({ length: n }, () => ({ blocks: [] }));
+    if (row.length === n) row.forEach((b, k) => cells[k].blocks.push(b));
+    else cells[columnOf(row[0], group.starts, content)].blocks.push(row[0]);
     return cells;
   });
-  const width = content.max - content.min;
-  return { kind: 'layout', rows, columns, widths: columns.map((c) => Math.round((PAGE_TEXT_PX * (c.max - c.min)) / width)) };
+  return { kind: 'layout', rows, columns, widths: widthsOf(columns, content) };
 }
 
-// Replaces the blocks of each layout table by the table, placed where its first block was in reading order
-export function withLayoutTables<T extends Item<OcrBlock>>(items: T[], content: Range | null): Array<T | Item<LayoutTable>> {
-  if (!content) return items;
-  const tables = groupRows(rowsOf(items.map((x) => x.item).filter(placed)), content).map((g) => tableOf(g, content));
-  if (!tables.length) return items;
-  const owner = new Map<OcrBlock, LayoutTable>();
-  for (const t of tables) for (const row of t.rows) for (const b of row) if (b) owner.set(b, t);
+// Column widths in px of the editor's page
+export const widthsOf = (columns: Range[], content: Range) =>
+  columns.map((c) => Math.round((PAGE_TEXT_PX * (c.max - c.min)) / (content.max - content.min)));
+
+// Replaces the given blocks by their tables, each placed where its first block was in reading order
+export function placeTables(items: Item<Piece>[], tables: LayoutTable[]): Item<Piece>[] {
+  const owner = new Map<Piece, LayoutTable>();
+  for (const t of tables) for (const row of t.rows) for (const cell of row) for (const b of cell.blocks) owner.set(b, t);
   const emitted = new Set<LayoutTable>();
-  return items.flatMap((x): Array<T | Item<LayoutTable>> => {
+  return items.flatMap((x): Item<Piece>[] => {
     const table = owner.get(x.item);
     if (!table) return [x];
     if (emitted.has(table)) return [];
     emitted.add(table);
     return [{ item: table, i: x.i }];
   });
+}
+
+// FR-L2: side-by-side blocks become layout tables. Tables made earlier (FR-L3) are passed through.
+export function withLayoutTables(items: Item<Piece>[], content: Range | null): Item<Piece>[] {
+  if (!content) return items;
+  const tables = groupRows(rowsOf(items.map((x) => x.item).filter(placed)), content).map((g) => tableOf(g, content));
+  return tables.length ? placeTables(items, tables) : items;
 }

@@ -1,5 +1,5 @@
 import { lineMajorityAlign, Range } from './layout-rules';
-import { Item, LayoutTable, withLayoutTables } from './layout-table';
+import { Item, LayoutTable, Piece, withLayoutTables } from './layout-table';
 import { buildDraft } from './ocr-post-processor';
 import { OcrBlock, OcrLine, OcrTextBlock } from './ocr.types';
 
@@ -16,8 +16,8 @@ const block = (text: string, x0: number, x1: number, y0: number, lines?: OcrLine
   };
 };
 const items = (blocks: OcrBlock[]): Item<OcrBlock>[] => blocks.map((item, i) => ({ item, i }));
-const tables = (out: Array<Item<OcrBlock> | Item<LayoutTable>>) => out.filter((x): x is Item<LayoutTable> => x.item.kind === 'layout').map((x) => x.item);
-const cellTexts = (t: LayoutTable) => t.rows.map((r) => r.map((b) => b?.text ?? null));
+const tables = (out: Item<Piece>[]) => out.filter((x): x is Item<LayoutTable> => x.item.kind === 'layout').map((x) => x.item);
+const cellTexts = (t: LayoutTable) => t.rows.map((r) => r.map((c) => c.blocks[0]?.text ?? null));
 
 describe('layout tables (FR-L2)', () => {
   describe('withLayoutTables', () => {
