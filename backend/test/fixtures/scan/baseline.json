@@ -2,19 +2,19 @@
   "bao-cao-cong-viec-tuan-clean": {
     "tally": {
       "presence": {
-        "hit": 9,
+        "hit": 10,
         "total": 10
       },
       "align": {
-        "hit": 5,
+        "hit": 7,
         "total": 7
       },
       "lines": {
-        "hit": 6,
+        "hit": 7,
         "total": 7
       },
       "size": {
-        "hit": 6,
+        "hit": 7,
         "total": 7
       },
       "column": {
@@ -31,19 +31,19 @@
   "bao-cao-cong-viec-tuan-scan": {
     "tally": {
       "presence": {
-        "hit": 9,
+        "hit": 10,
         "total": 10
       },
       "align": {
-        "hit": 5,
+        "hit": 7,
         "total": 7
       },
       "lines": {
-        "hit": 6,
+        "hit": 7,
         "total": 7
       },
       "size": {
-        "hit": 6,
+        "hit": 7,
         "total": 7
       },
       "column": {
@@ -68,7 +68,7 @@
         "total": 10
       },
       "lines": {
-        "hit": 9,
+        "hit": 10,
         "total": 10
       },
       "size": {
@@ -97,7 +97,7 @@
         "total": 10
       },
       "lines": {
-        "hit": 9,
+        "hit": 10,
         "total": 10
       },
       "size": {
@@ -234,19 +234,19 @@
   "don-xin-nghi-phep-clean": {
     "tally": {
       "presence": {
-        "hit": 15,
+        "hit": 16,
         "total": 16
       },
       "align": {
-        "hit": 11,
+        "hit": 12,
         "total": 12
       },
       "lines": {
-        "hit": 10,
+        "hit": 12,
         "total": 12
       },
       "size": {
-        "hit": 11,
+        "hit": 12,
         "total": 12
       },
       "column": {
@@ -263,19 +263,19 @@
   "don-xin-nghi-phep-scan": {
     "tally": {
       "presence": {
-        "hit": 15,
+        "hit": 16,
         "total": 16
       },
       "align": {
-        "hit": 11,
+        "hit": 12,
         "total": 12
       },
       "lines": {
-        "hit": 10,
+        "hit": 12,
         "total": 12
       },
       "size": {
-        "hit": 11,
+        "hit": 12,
         "total": 12
       },
       "column": {
@@ -300,7 +300,7 @@
         "total": 20
       },
       "lines": {
-        "hit": 19,
+        "hit": 20,
         "total": 20
       },
       "size": {
@@ -329,7 +329,7 @@
         "total": 20
       },
       "lines": {
-        "hit": 19,
+        "hit": 20,
         "total": 20
       },
       "size": {
@@ -358,7 +358,7 @@
         "total": 21
       },
       "lines": {
-        "hit": 4,
+        "hit": 6,
         "total": 9
       },
       "size": {
@@ -387,7 +387,7 @@
         "total": 11
       },
       "lines": {
-        "hit": 10,
+        "hit": 11,
         "total": 11
       },
       "size": {
@@ -416,7 +416,7 @@
         "total": 11
       },
       "lines": {
-        "hit": 10,
+        "hit": 11,
         "total": 11
       },
       "size": {

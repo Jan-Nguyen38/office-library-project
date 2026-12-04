@@ -1,4 +1,5 @@
-import { BlockAlign, Box, OcrBlock, OcrLine, OcrPage, OcrTableCell, OcrTextBlock } from './ocr.types';
+import { alignOf, Range } from './layout-rules';
+import { Box, OcrBlock, OcrLine, OcrPage, OcrTableCell, OcrTextBlock } from './ocr.types';
 
 // Subset of Azure Document Intelligence "prebuilt-layout" analyzeResult (API 2024-11-30) that we read.
 // https://learn.microsoft.com/azure/ai-services/document-intelligence/prebuilt/layout
@@ -79,22 +80,8 @@ const xRange = (polygon?: number[]) => {
   return { min: Math.min(...xs), max: Math.max(...xs) };
 };
 
-// Alignment from where the text sits inside the page's content box (scans have uneven margins)
-function alignOf(x: { min: number; max: number } | null, box: { min: number; max: number } | null): BlockAlign {
-  if (!x || !box) return 'left';
-  const width = box.max - box.min;
-  if (width <= 0) return 'left';
-  const left = x.min - box.min;
-  const right = box.max - x.max;
-  if (x.max - x.min > 0.85 * width) return 'left'; // full-width line: alignment can't be told
-  if (Math.abs(left - right) < 0.08 * width && left > 0.05 * width) return 'center';
-  if (right < 0.05 * width && left > 0.3 * width) return 'right';
-  return 'left';
-}
-
 // ---------- geometry (engine-neutral boxes, spec scan-layout-fidelity §6) ----------
 
-type Range = { min: number; max: number };
 type Frame = { width: number; height: number };
 type Paragraph = NonNullable<AzureAnalyzeResult['paragraphs']>[number];
 type Table = NonNullable<AzureAnalyzeResult['tables']>[number];

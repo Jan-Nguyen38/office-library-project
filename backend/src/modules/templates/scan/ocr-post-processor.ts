@@ -1,5 +1,6 @@
-import { removeAccents } from '../../../common/utils/text';
-import { OcrBlock, OcrPage } from './ocr.types';
+import { contentRange, keptLines, Range, splitMerged } from './layout-rules';
+import { OcrBlock, OcrPage, OcrTableBlock } from './ocr.types';
+import { isMotto, isNationalName } from './vn-admin';
 
 export interface ScanDraftContent {
   html: string;
@@ -105,12 +106,6 @@ function withBlanks(text: string, namer: BlankNamer): string {
   return out + escapeHtml(text.slice(last));
 }
 
-const NATIONAL_NAME = 'cong hoa xa hoi chu nghia viet nam';
-const isNationalName = (t: string) => removeAccents(t).replace(/\s+/g, ' ').includes(NATIONAL_NAME);
-const isMotto = (t: string) => {
-  const s = removeAccents(t);
-  return s.includes('doc lap') && s.includes('tu do') && s.includes('hanh phuc');
-};
 // Short ALL-CAPS line such as "ĐƠN XIN NGHỈ PHÉP"
 const looksLikeTitle = (t: string) =>
   t.length <= 100 && t.split(/\s+/).length >= 2 && /\p{Lu}/u.test(t) && t === t.toLocaleUpperCase('vi');
@@ -130,34 +125,44 @@ interface Context {
   total: number;
   // The engine marked a title on this page, so ALL-CAPS lines are section headings, not the title
   pageHasTitle: boolean;
+  // Horizontal extent of the page's text (null when the engine gave no geometry)
+  content: Range | null;
 }
 
-function blockHtml(block: OcrBlock, ctx: Context, namer: BlankNamer): string {
-  if (block.kind === 'table') {
-    const grid: string[][] = Array.from({ length: block.rows }, () => []);
-    for (const c of [...block.cells].sort((a, b) => a.row - b.row || a.col - b.col)) {
-      const tag = c.header ? 'th' : 'td';
-      const span = `${c.colSpan > 1 ? ` colspan="${c.colSpan}"` : ''}${c.rowSpan > 1 ? ` rowspan="${c.rowSpan}"` : ''}`;
-      grid[c.row]?.push(`<${tag}${span}><p>${withBlanks(cleanOcr(c.text), namer)}</p></${tag}>`);
-    }
-    const rows = grid.filter((r) => r.length).map((r) => `<tr>${r.join('')}</tr>`);
-    return rows.length ? `<table><tbody>${rows.join('')}</tbody></table>` : '';
+function tableHtml(block: OcrTableBlock, namer: BlankNamer): string {
+  const grid: string[][] = Array.from({ length: block.rows }, () => []);
+  for (const c of [...block.cells].sort((a, b) => a.row - b.row || a.col - b.col)) {
+    const tag = c.header ? 'th' : 'td';
+    const span = `${c.colSpan > 1 ? ` colspan="${c.colSpan}"` : ''}${c.rowSpan > 1 ? ` rowspan="${c.rowSpan}"` : ''}`;
+    grid[c.row]?.push(`<${tag}${span}><p>${withBlanks(cleanOcr(c.text), namer)}</p></${tag}>`);
   }
+  const rows = grid.filter((r) => r.length).map((r) => `<tr>${r.join('')}</tr>`);
+  return rows.length ? `<table><tbody>${rows.join('')}</tbody></table>` : '';
+}
+
+// National name in bold, motto in bold and underlined, one line each when the scan has them on separate lines
+const nationalLine = (l: string) =>
+  isNationalName(l) ? `<strong>${escapeHtml(l)}</strong>` : isMotto(l) ? `<strong><u>${escapeHtml(l)}</u></strong>` : escapeHtml(l);
+
+function blockHtml(block: OcrBlock, ctx: Context, namer: BlankNamer): string {
+  if (block.kind === 'table') return tableHtml(block, namer);
 
   const text = cleanOcr(block.text);
-  if (isNationalName(text)) return `<p style="text-align: center"><strong>${escapeHtml(text)}</strong></p>`;
-  if (isMotto(text)) return `<p style="text-align: center"><strong><u>${escapeHtml(text)}</u></strong></p>`;
+  // FR-L1: lines the scan sets apart (headers, titles, signature blocks) stay apart; wrapped text is one run
+  const runs = keptLines(block, ctx.content)?.map(cleanOcr) ?? [text];
+  if (isNationalName(text) || isMotto(text)) return `<p style="text-align: center">${runs.map(nationalLine).join('<br>')}</p>`;
+  const inner = runs.map((r) => withBlanks(r, namer)).join('<br>');
 
   // Alignment comes from where the text sits on the page: form titles are centred there, CV names are not
   const caps = looksLikeTitle(text) && block.align !== 'right';
   const nearTop = ctx.position < Math.max(3, ctx.total * 0.4);
   if (block.kind === 'title' || (caps && nearTop && !ctx.pageHasTitle)) {
-    return `<h2${alignAttr(block.align)}>${withBlanks(text, namer)}</h2>`;
+    return `<h2${alignAttr(block.align)}>${inner}</h2>`;
   }
   if (block.kind === 'heading' || (caps && text.length <= 60)) {
-    return `<h3${alignAttr(block.align)}>${withBlanks(text, namer)}</h3>`;
+    return `<h3${alignAttr(block.align)}>${inner}</h3>`;
   }
-  return `<p${alignAttr(block.align)}>${withBlanks(text, namer)}</p>`;
+  return `<p${alignAttr(block.align)}>${inner}</p>`;
 }
 
 const bulletText = (b: OcrBlock) => (b.kind === 'paragraph' && BULLET_RE.test(b.text) ? b.text.replace(BULLET_RE, '') : null);
@@ -172,14 +177,17 @@ export function buildDraft(pages: OcrPage[], lowConfidence = 0.7): ScanDraftCont
       if (list.length) parts.push(`<ul>${list.join('')}</ul>`);
       list = [];
     };
-    page.blocks.forEach((b, i) => {
+    const content = contentRange(page.blocks);
+    // Blocks the engine merged from several paragraphs are split first (FR-L1); parts keep the block's position
+    const placed = page.blocks.flatMap((b, i) => splitMerged(b, content).map((part) => ({ part, i })));
+    placed.forEach(({ part: b, i }) => {
       const item = bulletText(b);
       if (item !== null) {
         list.push(`<li><p>${withBlanks(cleanOcr(item), namer)}</p></li>`);
         return;
       }
       flush();
-      const html = blockHtml(b, { position: i, total: page.blocks.length, pageHasTitle }, namer);
+      const html = blockHtml(b, { position: i, total: page.blocks.length, pageHasTitle, content }, namer);
       if (html) parts.push(html);
     });
     flush();
