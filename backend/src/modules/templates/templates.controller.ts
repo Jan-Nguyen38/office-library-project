@@ -5,6 +5,7 @@ import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import { UploadTemplateDto } from './dto/upload-template.dto';
 import { Query } from '@nestjs/common';
+import { Roles } from '../../decorator/customize';
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -12,11 +13,13 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
 export class TemplatesController {
   constructor(private readonly templatesService: TemplatesService) {}
 
+  @Roles('admin')
   @Post()
   create(@Body() dto: CreateTemplateDto) {
     return this.templatesService.create(dto);
   }
 
+  @Roles('admin')
   @Post('upload')
   @UseInterceptors(
     FileFieldsInterceptor([{ name: 'file', maxCount: 1 }, { name: 'thumbnail', maxCount: 1 }], {
@@ -66,13 +69,15 @@ export class TemplatesController {
     return this.templatesService.getContent(id);
   }
 
+  @Roles('admin')
   @Patch(':id')
   update(@Param('id') id: string, @Body() updateTemplateDto: UpdateTemplateDto) {
-    return this.templatesService.update(+id, updateTemplateDto);
+    return this.templatesService.update(id, updateTemplateDto);
   }
 
+  @Roles('admin')
   @Delete(':id')
   remove(@Param('id') id: string) {
-    return this.templatesService.remove(+id);
+    return this.templatesService.remove(id);
   }
 }

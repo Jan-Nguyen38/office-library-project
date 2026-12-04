@@ -7,9 +7,10 @@ import { removeAccents } from '../../helpers/utils';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import aqp from 'api-query-params';
-import { mkdir, readFile, writeFile } from 'fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'fs/promises';
 import { randomUUID } from 'crypto';
-import { extname, join } from 'path';
+import { join } from 'path';
+import { sniffFile, sniffImage } from '../../helpers/file-type';
 import * as mammoth from 'mammoth';
 import { SEED_TEMPLATES } from './seed';
 import { UploadTemplateDto } from './dto/upload-template.dto';
@@ -76,26 +77,50 @@ export class TemplatesService implements OnModuleInit {
   }
 
   async upload(dto: UploadTemplateDto, file: UploadedFile, thumbnail?: UploadedFile) {
-    const filePath = await this.saveFile('templates', file);
-    const thumbnailPath = thumbnail ? await this.saveFile('thumbnails', thumbnail) : undefined;
-    const tags = dto.tags?.split(',').map((t) => t.trim()).filter(Boolean);
-    return this.create({
-      name: dto.name,
-      category: dto.category,
-      description: dto.description,
-      tags,
-      filePath,
-      thumbnail: thumbnailPath,
-    });
+    // Check both files before writing anything
+    const templateExt = this.fileExt('templates', file);
+    const thumbnailExt = thumbnail ? this.fileExt('thumbnails', thumbnail) : undefined;
+    const written: string[] = [];
+    try {
+      const filePath = await this.saveFile('templates', file.buffer, templateExt, written);
+      const thumbnailPath = thumbnail ? await this.saveFile('thumbnails', thumbnail.buffer, thumbnailExt!, written) : undefined;
+      const tags = dto.tags?.split(',').map((t) => t.trim()).filter(Boolean);
+      return await this.create({
+        name: dto.name,
+        category: dto.category,
+        description: dto.description,
+        tags,
+        filePath,
+        thumbnail: thumbnailPath,
+      });
+    } catch (e) {
+      // No template record points at these files: don't leave them behind in public/
+      await Promise.all(written.map((p) => rm(join(process.cwd(), 'public', p), { force: true })));
+      throw e;
+    }
+  }
+
+  // Files under public/ are served as they are, so the extension comes from the bytes, never from the
+  // client's file name or MIME type (a "thumbnail" named x.html would otherwise be served as a page)
+  private fileExt(folder: 'templates' | 'thumbnails', file: UploadedFile) {
+    const kind = sniffFile(file.buffer);
+    if (folder === 'templates') {
+      if (kind?.ext !== '.zip') throw new BadRequestException('Template file is not a valid DOCX');
+      return '.docx';
+    }
+    const image = sniffImage(file.buffer);
+    if (!image) throw new BadRequestException('Thumbnail must be a PNG, JPG, GIF or WebP image');
+    return image.ext;
   }
 
   // Writes under public/<folder> and returns the path relative to public/, matching the seed data
-  private async saveFile(folder: 'templates' | 'thumbnails', file: UploadedFile) {
+  private async saveFile(folder: 'templates' | 'thumbnails', buffer: Buffer, ext: string, written: string[]) {
     const dir = join(process.cwd(), 'public', folder);
     await mkdir(dir, { recursive: true });
-    const name = `${randomUUID()}${extname(file.originalname).toLowerCase()}`;
-    await writeFile(join(dir, name), file.buffer);
-    return `${folder}/${name}`;
+    const path = `${folder}/${randomUUID()}${ext}`;
+    await writeFile(join(process.cwd(), 'public', path), buffer);
+    written.push(path);
+    return path;
   }
 
   async findAll(query: Record<string, string>, current: number, pageSize: number) {
@@ -167,11 +192,11 @@ export class TemplatesService implements OnModuleInit {
     
   }
 
-  update(id: number, updateTemplateDto: UpdateTemplateDto) {
+  update(id: string, updateTemplateDto: UpdateTemplateDto) {
     return `This action updates a #${id} template`;
   }
 
-  remove(id: number) {
+  remove(id: string) {
     return `This action removes a #${id} template`;
   }
 }

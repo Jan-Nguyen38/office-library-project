@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { UserDoc } from './schemas/user-doc.schema';
@@ -7,16 +7,28 @@ import { InjectModel } from '@nestjs/mongoose';
 import { TemplatesService } from '../templates/templates.service';
 import { randomUUID } from 'crypto';
 import { sanitizeContent } from '../../helpers/sanitize';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const HTMLtoDOCX = require('html-to-docx');
+import HTMLtoDOCX from 'html-to-docx';
 
 @Injectable()
-export class DocumentsService {
+export class DocumentsService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(DocumentsService.name);
+
   constructor(
     @InjectModel(UserDoc.name) private readonly userDocModel: Model<UserDoc>,
     private readonly templatesService: TemplatesService,
   ) {}
-  async create(dto: CreateDocumentDto) {
+
+  // Documents created before sign-in existed have no owner. They are kept, but no one can reach them.
+  async onApplicationBootstrap() {
+    const orphans = await this.countWithoutOwner();
+    if (orphans > 0) this.logger.warn(`${orphans} documents have no ownerId and are not visible to any user`);
+  }
+
+  countWithoutOwner() {
+    return this.userDocModel.countDocuments({ ownerId: { $exists: false } });
+  }
+
+  async create(dto: CreateDocumentDto, ownerId: string) {
     const template = await this.templatesService.findOne(dto.templateId);
     if (!template) {
       throw new NotFoundException('Template not found');
@@ -25,35 +37,34 @@ export class DocumentsService {
     const doc = await this.userDocModel.create({
       title: template.name,
       templateId: template._id,
+      ownerId,
       content: sanitizeContent(html)});
     return { _id: doc._id };
   }
 
-  findAll() {
+  findAll(ownerId: string) {
     return this.userDocModel
-    .find()
+    .find({ ownerId })
     .select('-content')
     .sort({updatedAt: -1});
   }
 
-  async findOne(id: string) {
+  // Another user's document answers 404, same as a missing one, so its existence does not leak
+  async findOne(id: string, ownerId: string) {
     if (!isValidObjectId(id)) throw new NotFoundException('Document not found');
-    const doc = await this.userDocModel.findById(id);
+    const doc = await this.userDocModel.findOne({ _id: id, ownerId });
     if (!doc) throw new NotFoundException('Document not found');
     return doc;
-  
   }
 
-  async update(id: string, dto: UpdateDocumentDto) {
-    const doc = await this.findOne(id);
-    if (!doc) throw new NotFoundException('Document not found');
-
+  async update(id: string, dto: UpdateDocumentDto, ownerId: string) {
+    await this.findOne(id, ownerId);
     const update = dto.content === undefined ? dto : { ...dto, content: sanitizeContent(dto.content) };
-    return this.userDocModel.findByIdAndUpdate(id, update, { new: true });
+    return this.userDocModel.findOneAndUpdate({ _id: id, ownerId }, update, { new: true });
   }
-  async buildDocs(id: string) {
-    const doc = await this.findOne(id);
-    if (!doc) throw new NotFoundException('Document not found');
+
+  async buildDocs(id: string, ownerId: string) {
+    const doc = await this.findOne(id, ownerId);
     const buffer: Buffer = await HTMLtoDOCX(doc.content || '<p></p>', null, {
       font:'Times New Roman',
       fontSize: 26,
@@ -61,26 +72,23 @@ export class DocumentsService {
     return {buffer, filename: `${doc.title}.docx`};
   }
 
-  download(id: string) {
-    return `This action downloads a #${id} document`;
-  }
-
-  async remove(id: string) {
-    await this.findOne(id);
-    await this.userDocModel.deleteOne({_id: id});
+  async remove(id: string, ownerId: string) {
+    await this.findOne(id, ownerId);
+    await this.userDocModel.deleteOne({ _id: id, ownerId });
     return {_id: id};
   }
-  async share(id: string) {
-    const doc = await this.findOne(id); // 400/404
+
+  async share(id: string, ownerId: string) {
+    const doc = await this.findOne(id, ownerId); // 404
     if (doc.shareId) return { shareId: doc.shareId }; // đã chia sẻ: trả mã cũ
     const shareId = randomUUID();
-    await this.userDocModel.updateOne({ _id: id }, { shareId }, { timestamps: false });
+    await this.userDocModel.updateOne({ _id: id, ownerId }, { shareId }, { timestamps: false });
     return { shareId };
   }
 
-  async unshare(id: string) {
-    await this.findOne(id);
-    await this.userDocModel.updateOne({ _id: id }, { $unset: { shareId: 1 } }, { timestamps: false });
+  async unshare(id: string, ownerId: string) {
+    await this.findOne(id, ownerId);
+    await this.userDocModel.updateOne({ _id: id, ownerId }, { $unset: { shareId: 1 } }, { timestamps: false });
     return { _id: id };
   }
 

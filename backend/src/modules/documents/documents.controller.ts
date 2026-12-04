@@ -3,34 +3,43 @@ import { DocumentsService } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import type { Response } from 'express';
+import { CurrentUser, Public } from '../../decorator/customize';
+import type { AuthUser } from '../users/schemas/user.schema';
 
+// Every route except the public share link works only on the caller's own documents
 @Controller('documents')
 export class DocumentsController {
   constructor(private readonly documentsService: DocumentsService) {}
 
   @Post()
-  create(@Body() createDocumentDto: CreateDocumentDto) {
-    return this.documentsService.create(createDocumentDto);
+  create(@Body() createDocumentDto: CreateDocumentDto, @CurrentUser() user: AuthUser) {
+    return this.documentsService.create(createDocumentDto, user._id);
   }
 
   @Get()
-  findAll() {
-    return this.documentsService.findAll();
+  findAll(@CurrentUser() user: AuthUser) {
+    return this.documentsService.findAll(user._id);
+  }
+
+  @Public()
+  @Get('shared/:shareId') // đặt TRÊN @Get(':id'), như /templates/categories ở B2
+  findShared(@Param('shareId') shareId: string) {
+    return this.documentsService.findShared(shareId);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.documentsService.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.documentsService.findOne(id, user._id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateDocumentDto: UpdateDocumentDto) {
-    return this.documentsService.update(id, updateDocumentDto);
+  update(@Param('id') id: string, @Body() updateDocumentDto: UpdateDocumentDto, @CurrentUser() user: AuthUser) {
+    return this.documentsService.update(id, updateDocumentDto, user._id);
   }
 
   @Get(':id/download')
-  async download(@Param('id') id: string, @Res() res: Response) {
-    const { buffer, filename } = await this.documentsService.buildDocs(id);
+  async download(@Param('id') id: string, @CurrentUser() user: AuthUser, @Res() res: Response) {
+    const { buffer, filename } = await this.documentsService.buildDocs(id, user._id);
     // attachment() adds filename*=UTF-8''… so Vietnamese titles keep their accents
     res.attachment(filename);
     res.set({
@@ -41,23 +50,18 @@ export class DocumentsController {
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.documentsService.remove(id);
-  }
-
-  @Get('shared/:shareId') // đặt TRÊN @Get(':id'), như /templates/categories ở B2
-  findShared(@Param('shareId') shareId: string) {
-    return this.documentsService.findShared(shareId);
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.documentsService.remove(id, user._id);
   }
 
   @Post(':id/share')
-  share(@Param('id') id: string) {
-    return this.documentsService.share(id);
+  share(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.documentsService.share(id, user._id);
   }
 
   @Delete(':id/share')
-  unshare(@Param('id') id: string){
-    return this.documentsService.unshare(id);
+  unshare(@Param('id') id: string, @CurrentUser() user: AuthUser){
+    return this.documentsService.unshare(id, user._id);
   }
 
 }
