@@ -358,7 +358,7 @@
         "total": 21
       },
       "lines": {
-        "hit": 6,
+        "hit": 7,
         "total": 9
       },
       "size": {
@@ -370,11 +370,11 @@
         "total": 12
       },
       "absent": {
-        "hit": 0,
+        "hit": 3,
         "total": 3
       }
     },
-    "cer": 0.0706
+    "cer": 0.0012
   },
   "thu-moi-su-kien-clean": {
     "tally": {

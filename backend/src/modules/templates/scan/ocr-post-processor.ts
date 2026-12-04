@@ -1,4 +1,4 @@
-import { contentRange, keptLines, Range, splitMerged } from './layout-rules';
+import { contentRange, dropStampLines, keptLines, Range, splitMerged } from './layout-rules';
 import { OcrBlock, OcrPage, OcrTableBlock } from './ocr.types';
 import { isMotto, isNationalName } from './vn-admin';
 
@@ -8,6 +8,8 @@ export interface ScanDraftContent {
   lowConfidenceWords: string[];
   lowConfidenceCount: number;
   suggestedBlanks: string[];
+  // Stamp/seal text left out of the draft (FR-L4), listed so the admin can see it and copy it back if needed
+  droppedText: string[];
   // Letters and digits recognised, blanks excluded; 0 means nothing usable was read
   textLength: number;
 }
@@ -167,32 +169,39 @@ function blockHtml(block: OcrBlock, ctx: Context, namer: BlankNamer): string {
 
 const bulletText = (b: OcrBlock) => (b.kind === 'paragraph' && BULLET_RE.test(b.text) ? b.text.replace(BULLET_RE, '') : null);
 
+// HTML parts of one page. Stamp text it removes is added to `dropped`.
+function pageHtml(page: OcrPage, namer: BlankNamer, dropped: string[]): string[] {
+  const parts: string[] = [];
+  const pageHasTitle = page.blocks.some((b) => b.kind === 'title');
+  let list: string[] = []; // consecutive bullet paragraphs become one <ul>
+  const flush = () => {
+    if (list.length) parts.push(`<ul>${list.join('')}</ul>`);
+    list = [];
+  };
+  // FR-L4 first, so stamp text takes no part in splitting or line breaks
+  const clean = dropStampLines(page.blocks);
+  dropped.push(...clean.dropped);
+  const content = contentRange(clean.blocks);
+  // Blocks the engine merged from several paragraphs are split (FR-L1); parts keep the block's position
+  const placed = clean.blocks.flatMap((b, i) => splitMerged(b, content).map((part) => ({ part, i })));
+  placed.forEach(({ part: b, i }) => {
+    const item = bulletText(b);
+    if (item !== null) {
+      list.push(`<li><p>${withBlanks(cleanOcr(item), namer)}</p></li>`);
+      return;
+    }
+    flush();
+    const html = blockHtml(b, { position: i, total: clean.blocks.length, pageHasTitle, content }, namer);
+    if (html) parts.push(html);
+  });
+  flush();
+  return parts;
+}
+
 export function buildDraft(pages: OcrPage[], lowConfidence = 0.7): ScanDraftContent {
   const namer = new BlankNamer();
-  const parts: string[] = [];
-  for (const page of pages) {
-    const pageHasTitle = page.blocks.some((b) => b.kind === 'title');
-    let list: string[] = []; // consecutive bullet paragraphs become one <ul>
-    const flush = () => {
-      if (list.length) parts.push(`<ul>${list.join('')}</ul>`);
-      list = [];
-    };
-    const content = contentRange(page.blocks);
-    // Blocks the engine merged from several paragraphs are split first (FR-L1); parts keep the block's position
-    const placed = page.blocks.flatMap((b, i) => splitMerged(b, content).map((part) => ({ part, i })));
-    placed.forEach(({ part: b, i }) => {
-      const item = bulletText(b);
-      if (item !== null) {
-        list.push(`<li><p>${withBlanks(cleanOcr(item), namer)}</p></li>`);
-        return;
-      }
-      flush();
-      const html = blockHtml(b, { position: i, total: page.blocks.length, pageHasTitle, content }, namer);
-      if (html) parts.push(html);
-    });
-    flush();
-  }
-  const html = parts.join('');
+  const droppedText: string[] = [];
+  const html = pages.flatMap((page) => pageHtml(page, namer, droppedText)).join('');
 
   // Dot leaders and punctuation often score low and mean nothing to review
   const low = pages.flatMap((p) => p.words).filter((w) => w.confidence < lowConfidence && HAS_LETTER.test(w.text));
@@ -208,6 +217,7 @@ export function buildDraft(pages: OcrPage[], lowConfidence = 0.7): ScanDraftCont
     lowConfidenceWords,
     lowConfidenceCount: low.length,
     suggestedBlanks: [...new Set(namer.labels)],
+    droppedText,
     textLength,
   };
 }

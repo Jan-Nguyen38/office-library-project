@@ -1,9 +1,10 @@
 // Engine-neutral layout rules (spec .scratch/scan-layout-fidelity §3, §5). They read only OcrBlock geometry,
 // use thresholds relative to the page, and leave a block untouched when they are not sure.
-import { BlockAlign, hasGeometry, OcrBlock, OcrLine, OcrTextBlock } from './ocr.types';
+import { BlockAlign, Box, hasGeometry, OcrBlock, OcrLine, OcrTextBlock } from './ocr.types';
 import { isMotto, isNationalName } from './vn-admin';
 
 export interface Range { min: number; max: number }
+type GeoBlock = OcrTextBlock & { box: Box; lines: OcrLine[] };
 
 // FR-L1: a wrapped paragraph's lines share the left edge, and every line but the last reaches the right side
 const SAME_EDGE = 0.02; // of the content width
@@ -96,6 +97,71 @@ export function splitMerged(block: OcrBlock, content: Range | null): OcrBlock[] 
   }
   if (groups.length === 1) return [block];
   return groups.map((g, i) => partOf(block, g, i === 0, content));
+}
+
+// ---------- FR-L4: stamp and seal text ----------
+
+// Measured on the corpus (spec FR-L4): stamp lines are 0.62-0.72 of the page's median text height, short valid
+// lines outside tables 0.84 and up. Tilt: valid lines stay within 1.2 degrees, the stamp's edge text is at -90.
+const SMALL_LINE = 0.78;
+const MAX_TILT = 10;
+
+const medianOf = (values: number[]) => {
+  const s = [...values].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)];
+};
+const overlaps = (a: OcrLine, b: OcrLine) =>
+  a.box.x0 < b.box.x1 && b.box.x0 < a.box.x1 && a.box.y0 < b.box.y1 && b.box.y0 < a.box.y1;
+// Stacked lines of one stamp: they share some width and sit less than one text line apart
+const nextTo = (a: OcrLine, b: OcrLine, gap: number) =>
+  a.box.x0 < b.box.x1 && b.box.x0 < a.box.x1 && Math.max(a.box.y0, b.box.y0) - Math.min(a.box.y1, b.box.y1) <= gap;
+const tiltOf = (angle: number, dominant: number) => {
+  const d = Math.abs(angle - dominant) % 180;
+  return Math.min(d, 180 - d);
+};
+
+// Lines to drop among all lines of the page's text blocks
+function stampLines(lines: OcrLine[]): Set<OcrLine> {
+  const heights = lines.flatMap((l) => (l.height ? [l.height] : []));
+  if (heights.length < 3) return new Set();
+  const body = medianOf(heights);
+  const dominant = medianOf(lines.map((l) => l.box.angle));
+  const small = lines.filter((l) => l.height !== undefined && l.height < SMALL_LINE * body);
+  const normal = lines.filter((l) => !small.includes(l));
+  // Two safety layers for small lines: they must overlap a normal line, or have a small neighbour
+  const inCluster = (l: OcrLine) => normal.some((n) => overlaps(l, n)) || small.some((s) => s !== l && nextTo(l, s, body));
+  return new Set(lines.filter((l) => tiltOf(l.box.angle, dominant) > MAX_TILT || (small.includes(l) && inCluster(l))));
+}
+
+const spells = (block: GeoBlock) => squash(block.lines.map((l) => l.text).join(' ')) === squash(block.text);
+
+function withoutLines(block: GeoBlock, keep: OcrLine[], content: Range | null): OcrTextBlock {
+  const box = {
+    x0: Math.min(...keep.map((l) => l.box.x0)),
+    y0: Math.min(...keep.map((l) => l.box.y0)),
+    x1: Math.max(...keep.map((l) => l.box.x1)),
+    y1: Math.max(...keep.map((l) => l.box.y1)),
+    angle: block.box.angle,
+  };
+  return { ...block, text: keep.map((l) => l.text).join(' '), align: alignOf({ min: box.x0, max: box.x1 }, content), box, lines: keep };
+}
+
+// FR-L4: removes stamp/seal text from the page's text blocks. Returns the blocks and the dropped line texts
+// (shown to the admin, never lost silently). Blocks without geometry, or whose lines don't spell their text,
+// are never changed.
+export function dropStampLines(blocks: OcrBlock[]): { blocks: OcrBlock[]; dropped: string[] } {
+  const eligible = new Set(blocks.filter((b) => hasGeometry(b) && spells(b)));
+  const drop = stampLines(blocks.flatMap((b) => (hasGeometry(b) ? b.lines : [])));
+  const content = contentRange(blocks);
+  const dropped: string[] = [];
+  const kept = blocks.flatMap((b): OcrBlock[] => {
+    if (!eligible.has(b) || !hasGeometry(b)) return [b];
+    const keep = b.lines.filter((l) => !drop.has(l));
+    if (keep.length === b.lines.length) return [b];
+    dropped.push(...b.lines.filter((l) => drop.has(l)).map((l) => l.text));
+    return keep.length ? [withoutLines(b, keep, content)] : [];
+  });
+  return { blocks: kept, dropped };
 }
 
 // FR-L1: the line texts to keep as separate lines (joined with <br>), or null to render the block as one run

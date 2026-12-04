@@ -25,6 +25,9 @@ export interface Box {
 export interface OcrLine {
   text: string;
   box: Box;
+  // Text height measured across the text direction (not the axis-aligned box, which grows on tilted lines),
+  // as a share of the page height. Optional: only ratios between lines of the same page are meaningful.
+  height?: number;
 }
 
 // Geometry is optional: an engine that returns none still works, and layout rules then keep today's output

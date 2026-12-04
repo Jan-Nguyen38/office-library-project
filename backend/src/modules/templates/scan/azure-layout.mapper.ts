@@ -114,6 +114,14 @@ export function toBox(polygon: number[] | undefined, frame: Frame | undefined): 
   };
 }
 
+// Height across the text: mean length of the polygon's left (corner 0 -> 3) and right (1 -> 2) edges
+export function textHeight(polygon: number[] | undefined, frame: Frame | undefined): number | undefined {
+  if (!frame || !polygon || polygon.length < 8) return undefined;
+  const left = Math.hypot(polygon[6] - polygon[0], polygon[7] - polygon[1]);
+  const right = Math.hypot(polygon[4] - polygon[2], polygon[5] - polygon[3]);
+  return round4((left + right) / 2 / frame.height);
+}
+
 // Text lines per page, with handwriting removed the same way as in paragraphs (a lone signature stroke disappears)
 function pageLines(result: AzureAnalyzeResult, frames: Map<number, Frame>, handwritten: AzureSpan[]) {
   const byPage = new Map<number, PageLine[]>();
@@ -123,7 +131,8 @@ function pageLines(result: AzureAnalyzeResult, frames: Map<number, Frame>, handw
     byPage.set(pg.pageNumber, (pg.lines ?? []).flatMap((l) => {
       const text = cleanText(withoutHandwriting(l.content, l.spans, handwritten));
       const box = toBox(l.polygon, frame);
-      return text && box ? [{ line: { text, box }, spans: l.spans }] : [];
+      const height = textHeight(l.polygon, frame);
+      return text && box ? [{ line: { text, box, ...(height ? { height } : {}) }, spans: l.spans }] : [];
     }));
   }
   return byPage;
