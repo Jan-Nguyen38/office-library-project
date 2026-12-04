@@ -22,3 +22,11 @@ export interface IUserDoc {
   createdAt?: string;
   updatedAt?: string;
 }
+// GET /auth/me
+export interface IMe {
+  _id: string;
+  email: string;
+  name: string;
+  avatarUrl: string;
+  role: 'user' | 'admin';
+}

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import UseTemplateButton from './use-template-button';
 import DocBar from './doc-bar';
 import styles from './editor.module.css';
+import { sanitizeHtml } from '@/utils/sanitize-html';
 
 interface IProps {
   template: ITemplate;
@@ -40,7 +41,7 @@ export function TemplatePreview({template, html}: IProps) {
         actions={<UseTemplateButton templateId={template._id}/>}
       />
       <div className={styles.workspace}>
-        <div className="paper" dangerouslySetInnerHTML={{__html: highlighted}}/>
+        <div className="paper" dangerouslySetInnerHTML={{__html: sanitizeHtml(highlighted)}}/>
         <aside className={styles.panel} aria-labelledby="blanks-title">
           <h2 id="blanks-title" className={styles.panelTitle}>Blanks to fill</h2>
           <p className={styles.panelHint}>

@@ -9,8 +9,6 @@ import { timeAgo } from '@/utils/time';
 import { useState } from "react";
 import styles from "./editor.module.css";
 
-const BaseURL = process.env.NEXT_PUBLIC_BACKEND_URL;
-
 // My documents: one ruled line per document on a white sheet, like the template list view
 export default function DocumentTable( {docs}:{docs: IUserDoc[]}){
     const router = useRouter();
@@ -79,7 +77,7 @@ export default function DocumentTable( {docs}:{docs: IUserDoc[]}){
                         <Space className={styles.docActions}>
                             <Link href={`/documents/${d._id}`}><Button>Open</Button></Link>
                             <Tooltip title="Download Word">
-                                <Button icon={<FileWordOutlined />} href={`${BaseURL}/documents/${d._id}/download`} aria-label="Download Word" />
+                                <Button icon={<FileWordOutlined />} href={`/api/documents/${d._id}/download`} aria-label="Download Word" />
                             </Tooltip>
                             <Tooltip title="Share">
                                 <Button icon={<ShareAltOutlined />} onClick={() => share(d)} aria-label="Share" />
@@ -101,7 +99,7 @@ export default function DocumentTable( {docs}:{docs: IUserDoc[]}){
                 ))}
             </div>
             <Modal title="Share a read-only link" open={!!sharing} onCancel={() => setSharing(null)} footer={null}>
-                <p>Anyone with this link can read the document. They can't edit it.</p>
+                <p>Anyone with this link can read the document. They can&apos;t edit it.</p>
                 <Space.Compact style={{ width: '100%' }}>
                     <Input readOnly value={sharing?.url} aria-label="Share link" />
                     <Button type="primary" onClick={copy}>Copy link</Button>

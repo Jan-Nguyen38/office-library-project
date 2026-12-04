@@ -3,6 +3,8 @@ import "./globals.css";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { ConfigProvider, type ThemeConfig } from "antd";
 import Link from "next/link";
+import UserMenu from "@/components/user-menu";
+import { getMe } from "@/utils/session";
 
 // System font stack: Segoe UI / San Francisco / Roboto, all cover Vietnamese template names
 const systemFont = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -42,11 +44,12 @@ export const metadata: Metadata = {
   description: "Find an administrative document template and start writing from it",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const me = await getMe();
   return (
     <html lang="en">
       <body>
@@ -56,6 +59,7 @@ export default function RootLayout({
               <Link href="/" className="site-brand">Template Library</Link>
               <Link href="/">Templates</Link>
               <Link href="/documents">My documents</Link>
+              {me && <UserMenu user={me} />}
             </nav>
             {children}
           </ConfigProvider>

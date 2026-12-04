@@ -1,7 +1,7 @@
 "use client";
 
 import { ITemplate, IUserDoc } from "@/types";
-import { sendRequest } from "@/utils/api";
+import { fetchWithSession, sendRequest } from "@/utils/api";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { Button, message, Input } from "antd";
 import { useEffect, useRef, useState } from "react";
@@ -180,9 +180,7 @@ export default function DocumentEditor({
     if (saveState !== "saved" && !(await save())) return;
     // Fetch instead of navigating: navigation fires the unsaved-changes prompt before React drops it after the save
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_BACKEND_URL}/documents/${doc._id}/download`,
-      );
+      const res = await fetchWithSession(`/documents/${doc._id}/download`);
       if (!res.ok) throw new Error();
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");

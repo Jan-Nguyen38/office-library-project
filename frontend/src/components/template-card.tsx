@@ -7,12 +7,10 @@ import { useRouter } from "next/navigation";
 import UseTemplateButton from "./use-template-button";
 import styles from "./library.module.css";
 
-const BASE = process.env.NEXT_PUBLIC_BACKEND_URL;
-
 function SheetContent({ template }: { template: ITemplate }) {
     return template.thumbnail
         // Decorative: the link carries the template name
-        ? <img src={`${BASE}/${template.thumbnail}`} alt="" loading="lazy" />
+        ? <img src={`/api/${template.thumbnail}`} alt="" loading="lazy" />
         : <span className={styles.blank} aria-hidden="true">{template.name}</span>;
 }
 

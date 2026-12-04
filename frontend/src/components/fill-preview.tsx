@@ -3,6 +3,7 @@
 import { Button, Modal } from "antd";
 import { PrinterOutlined } from "@ant-design/icons";
 import styles from "./editor.module.css";
+import { sanitizeHtml } from "@/utils/sanitize-html";
 
 const BLANK_IN_HTML = /\[([^\[\]<>\n]{1,80})\]/g;
 const UNNAMED_RE = /^[\s.…_-]*$/;
@@ -59,7 +60,7 @@ export default function FillPreview({ open, html, pending, onClose, onFill }: IP
         >
             <p className={`${styles.previewStatus} ${emptyCount ? styles.previewStatusWarn : ''}`} role="status">{status}</p>
             <div className={styles.previewDesk}>
-                <div className="paper" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+                <div className="paper" dangerouslySetInnerHTML={{ __html: sanitizeHtml(previewHtml) }} />
             </div>
         </Modal>
     );

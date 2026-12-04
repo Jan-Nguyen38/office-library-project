@@ -1,7 +1,8 @@
 export const dynamic= 'force-dynamic'
-import { sendRequest } from "@/utils/api";
+import { serverRequest } from '@/utils/api.server';
 import { IPaginate, ITemplate } from "@/types";
 import TemplateLibrary from "@/components/template-library";
+import { getMe } from "@/utils/session";
 
 const PAGE_SIZE = 12;
 
@@ -11,10 +12,11 @@ export default async function Home({searchParams} : { searchParams: {q?: string;
   if (searchParams.category) qs.set('category', searchParams.category);
 
   const countQs = searchParams.q ? `?${new URLSearchParams({ q: searchParams.q })}` : '';
-  const [ page, categories, counts] = await Promise.all([
-    sendRequest<IPaginate<ITemplate>>(`/templates?${qs.toString()}`),
-    sendRequest<string[]>(`/templates/categories`),
-    sendRequest<Record<string, number>>(`/templates/categories/counts${countQs}`)
+  const [ page, categories, counts, me] = await Promise.all([
+    serverRequest<IPaginate<ITemplate>>(`/templates?${qs.toString()}`),
+    serverRequest<string[]>(`/templates/categories`),
+    serverRequest<Record<string, number>>(`/templates/categories/counts${countQs}`),
+    getMe(),
   ]);
-  return <TemplateLibrary page={page} pageSize={PAGE_SIZE} categories={categories} counts={counts} />;
+  return <TemplateLibrary page={page} pageSize={PAGE_SIZE} categories={categories} counts={counts} isAdmin={me?.role === 'admin'} />;
 }

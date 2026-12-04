@@ -1,8 +1,10 @@
 import { notFound } from 'next/navigation';
-import { ApiError, sendRequest } from '@/utils/api';
+import { ApiError } from '@/utils/api';
+import { serverRequest } from '@/utils/api.server';
 import DocBar from '@/components/doc-bar';
 import PrintButton from '@/components/print-button';
 import styles from '@/components/editor.module.css';
+import { sanitizeHtml } from '@/utils/sanitize-html';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +17,7 @@ interface ISharedDoc {
 export default async function SharedPage({ params }: { params: { shareId: string } }) {
   let doc: ISharedDoc;
   try {
-    doc = await sendRequest<ISharedDoc>(`/documents/shared/${params.shareId}`);
+    doc = await serverRequest<ISharedDoc>(`/documents/shared/${params.shareId}`);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
@@ -33,7 +35,7 @@ export default async function SharedPage({ params }: { params: { shareId: string
         actions={<PrintButton />}
       />
       <div className={`${styles.workspace} ${styles.single}`}>
-        <div className="paper" dangerouslySetInnerHTML={{ __html: doc.content }} />
+        <div className="paper" dangerouslySetInnerHTML={{ __html: sanitizeHtml(doc.content) }} />
       </div>
     </div>
   )

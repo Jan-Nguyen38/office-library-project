@@ -106,3 +106,24 @@ body {
   }
   .paper .blank, .paper .blank-active { background: none; box-shadow: none; }
 }
+
+/* Header account button: avatar + name, opens the account menu */
+.site-nav .user-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.site-nav .user-menu:hover .user-name { color: var(--blue-ink); }
+.site-nav .user-menu:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 3px; }
+.site-nav .user-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .site-nav .user-name { display: none; }
+}

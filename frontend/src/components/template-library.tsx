@@ -14,6 +14,8 @@ interface IProps{
     categories: string[];
     // Templates per category, filtered by the current keyword
     counts: Record<string, number>;
+    // Only admins may add templates; the backend enforces it, this only hides the button
+    isAdmin?: boolean;
 }
 
 const ALL = '__all';
@@ -22,7 +24,7 @@ function TabLabel({ name, count }: { name: string; count: number }) {
     return <>{name}<span className={styles.tabCount}>{count}</span></>;
 }
 
-export default function TemplateLibrary({ page, pageSize, categories, counts }: IProps) {
+export default function TemplateLibrary({ page, pageSize, categories, counts, isAdmin = false }: IProps) {
     const router = useRouter();
     const params = useSearchParams();
     const q = params.get('q') ?? '';
@@ -82,9 +84,11 @@ export default function TemplateLibrary({ page, pageSize, categories, counts }: 
                                     onClick={() => updateQuery('view', 'list')}
                                 />
                             </Space.Compact>
-                            <Link href="/templates/new" aria-label="Add template">
-                                <Button icon={<PlusOutlined />}><span className={styles.addLabel}>Add template</span></Button>
-                            </Link>
+                            {isAdmin && (
+                                <Link href="/templates/new" aria-label="Add template">
+                                    <Button icon={<PlusOutlined />}><span className={styles.addLabel}>Add template</span></Button>
+                                </Link>
+                            )}
                         </div>
                     ),
                 }}

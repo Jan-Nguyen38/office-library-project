@@ -1,14 +1,14 @@
 import DocBar from "@/components/doc-bar";
 import DocumentTable from "@/components/document-table";
 import { IUserDoc } from "@/types";
-import { sendRequest } from "@/utils/api";
+import { serverRequest } from '@/utils/api.server';
 import { Button } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import styles from "@/components/editor.module.css";
 
 export default async function DocumentsPage(){
-    const docs = await sendRequest<IUserDoc[]>('/documents');
+    const docs = await serverRequest<IUserDoc[]>('/documents');
     return (
         <div className={styles.editorPage}>
             <DocBar
