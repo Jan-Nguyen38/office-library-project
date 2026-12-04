@@ -9,6 +9,10 @@ type GeoBlock = OcrTextBlock & { box: Box; lines: OcrLine[] };
 // FR-L1: a wrapped paragraph's lines share the left edge, and every line but the last reaches the right side
 const SAME_EDGE = 0.02; // of the content width
 const REACHES_RIGHT = 0.15; // of the content width
+// FR-L1 split on an alignment change only when the two lines' centres are this far apart (of the content width).
+// Lines centred in a column (a signature block near the right margin) read as "right" and "left" against the
+// page while sharing one centre; a centred heading and a right-aligned date do not.
+const CENTRE_SHIFT = 0.1;
 
 // Alignment from where the text sits inside the page's content box (scans have uneven margins)
 export function alignOf(x: Range | null, box: Range | null): BlockAlign {
@@ -62,7 +66,8 @@ function startsNewPart(prev: OcrLine, next: OcrLine, content: Range, titleLike: 
   if (isNationalName(prev.text) && isMotto(next.text)) return false;
   const a = alignOrNull(xOf(prev), content);
   const b = alignOrNull(xOf(next), content);
-  if (a && b && a !== b) return true;
+  const centre = (l: OcrLine) => (l.box.x0 + l.box.x1) / 2;
+  if (a && b && a !== b && Math.abs(centre(prev) - centre(next)) > CENTRE_SHIFT * (content.max - content.min)) return true;
   return titleLike && isCaps(prev.text) && !isCaps(next.text) && !isMotto(next.text);
 }
 

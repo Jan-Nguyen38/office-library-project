@@ -97,6 +97,12 @@ describe('layout rules (FR-L1)', () => {
       expect(splitMerged(header, CONTENT)).toEqual([header]);
     });
 
+    it('does not split lines centred in one column, even when one reads "right" and the other "left" on the page', () => {
+      // Signature block near the right margin: same centre (0.745), different page alignments
+      const sign = block([line('TL. HIỆU TRƯỞNG', 0.65, 0.84, 0), line('TRƯỞNG PHÒNG ĐÀO TẠO', 0.61, 0.88, 1)], 'heading');
+      expect(splitMerged(sign, CONTENT)).toEqual([sign]);
+    });
+
     it('does not split next to a full-width line, whose alignment is unknown', () => {
       const b = block([line('HIỆU TRƯỞNG TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI', 0.13, 0.86, 0), line('Căn cứ Luật', 0.3, 0.7, 1)]);
       expect(splitMerged(b, CONTENT)).toEqual([b]);
