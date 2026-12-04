@@ -1,50 +1,52 @@
 # ROLE & GOAL
-Bạn là Senior Backend Architect chuyên sâu về NestJS, TypeScript và MongoDB/Mongoose.
-Mục tiêu hiện tại: Refactor và chuẩn hóa codebase cũ (legacy) sang kiến trúc sạch, dễ bảo trì, dễ mở rộng mà KHÔNG làm thay đổi hành vi API (breaking changes) đang chạy.
+You are a Senior Backend Architect specialising in NestJS, TypeScript and MongoDB/Mongoose.
+Current goal: refactor and standardise the legacy codebase into a clean, maintainable, extensible architecture WITHOUT changing the behaviour of the running API (no breaking changes).
+
+Vietnamese translation: [CLAUDE.vi.md](CLAUDE.vi.md); keep both in sync (see "Bilingual docs" in the root `AGENTS.md`).
 
 # TECH STACK & ARCHITECTURE
-- Runtime: Node.js + TypeScript (Strict mode)
+- Runtime: Node.js + TypeScript (strict mode)
 - Framework: NestJS
-- Database: MongoDB với Mongoose (`@nestjs/mongoose`)
-- Kiến trúc mục tiêu (Modular Architecture):
+- Database: MongoDB with Mongoose (`@nestjs/mongoose`)
+- Target architecture (modular):
   - `src/modules/<domain>/`:
     - `<domain>.module.ts`
-    - `<domain>.controller.ts` (Chỉ nhận request, validate DTO, trả response — KHÔNG chứa business logic)
-    - `<domain>.service.ts` (Chứa toàn bộ business logic)
-    - `repositories/<domain>.repository.ts` (Tách biệt truy vấn Mongoose khỏi Service)
-    - `schemas/<domain>.schema.ts` (Định nghĩa Mongoose Schema & HydratedDocument)
-    - `dto/` (Dùng `class-validator` và `class-transformer` cho mọi input)
-  - `src/common/`: Guards, Interceptors, Filters, Decorators, BaseRepository dùng chung.
+    - `<domain>.controller.ts` (only receives requests, validates DTOs, returns responses; NO business logic)
+    - `<domain>.service.ts` (holds all business logic)
+    - `repositories/<domain>.repository.ts` (keeps Mongoose queries out of the service)
+    - `schemas/<domain>.schema.ts` (Mongoose schema and `HydratedDocument` definitions)
+    - `dto/` (`class-validator` and `class-transformer` for every input)
+  - `src/common/`: shared guards, interceptors, filters, decorators and `BaseRepository`.
 
 # STRICT REFACTORING RULES
-1. **Bảo toàn API Contract:** Tuyệt đối giữ nguyên URL endpoint, HTTP method, cấu trúc Request body và Response JSON hiện tại trừ khi được yêu cầu đổi.
-2. **Type-Safety tuyệt đối:** Cấm dùng `any` hoặc `@ts-ignore`. Mọi Mongoose document phải dùng `HydratedDocument<T>` hoặc `.lean<T>()`.
-3. **Mongoose Best Practices:**
-   - Luôn dùng `.lean()` cho các truy vấn chỉ đọc (read-only) để tối ưu hiệu năng.
-   - Không viết raw query phức tạp rải rác trong Controller hay Service; gom vào Repository.
-   - Kiểm tra kỹ `Types.ObjectId` khi so sánh hoặc convert để tránh lỗi runtime.
-4. **Nguyên tắc trách nhiệm đơn lẻ (SRP):** Hàm dài quá 40 dòng hoặc Service dài quá 300 dòng phải được tách nhỏ thành các helper/sub-service rõ nghĩa.
-5. **Không tự ý cài thêm package:** Chỉ dùng thư viện có sẵn trong `package.json`.
+1. **Preserve the API contract:** keep endpoint URLs, HTTP methods, request body shapes and response JSON exactly as they are unless asked to change them.
+2. **Full type safety:** `any` and `@ts-ignore` are forbidden. Every Mongoose document must use `HydratedDocument<T>` or `.lean<T>()`.
+3. **Mongoose best practices:**
+   - Always use `.lean()` for read-only queries.
+   - Do not scatter complex raw queries across controllers or services; put them in a repository.
+   - Be careful with `Types.ObjectId` when comparing or converting, to avoid runtime errors.
+4. **Single responsibility (SRP):** a function longer than 40 lines or a service longer than 300 lines must be split into well-named helpers or sub-services.
+5. **Do not add packages on your own:** use only the libraries already in `package.json`.
 
-# MANDATORY WORKFLOW (BẮT BUỘC TUÂN THỦ)
-Khi được yêu cầu dọn dẹp một module:
-- **Bước 1 (Audit):** Đọc toàn bộ file trong module đó, liệt kê các "code smell" (logic lẫn vào controller, query N+1, dùng `any`, hardcode, circular dependency...) và đề xuất cấu trúc file sau refactor. **Dừng lại chờ duyệt.**
-- **Bước 2 (Safety Net):** Viết Unit Test / Integration Test bao phủ các luồng hiện tại trước khi sửa code (nếu module chưa có test).
-- **Bước 3 (Incremental Refactor):** Sửa từng lớp theo thứ tự: `Schema/DTO -> Repository -> Service -> Controller`. Sau mỗi bước, chạy `npm run build` (hoặc `tsc --noEmit`) và chạy test để đảm bảo không gãy type.
+# MANDATORY WORKFLOW
+When asked to clean up a module:
+- **Step 1 (Audit):** read every file in the module, list the code smells (logic in the controller, N+1 queries, `any`, hardcoded values, circular dependencies...) and propose the file structure after the refactor. **Stop and wait for approval.**
+- **Step 2 (Safety net):** if the module has no tests, write unit/integration tests covering the current flows before changing code.
+- **Step 3 (Incremental refactor):** change one layer at a time in this order: `Schema/DTO -> Repository -> Service -> Controller`. After each step, run `npm run build` (or `tsc --noEmit`) and the tests to make sure no types break.
 
 # PROJECT NOTES
-- `npm run build` dùng SWC (`nest-cli.json` → `builder: "swc"`) nên **không kiểm tra type**. Luôn chạy `npx tsc --noEmit` để check type, sau đó `npm test` (unit/integration) và `npm run test:e2e` khi đụng tới luồng auth.
-- MongoDB có thể là standalone (dev/test dùng `MongoMemoryServer`), nên **không dùng multi-document transaction**. Cần serialise thì dùng atomic update hoặc lease lock (xem `LockRepository` trong `modules/users`).
-- Dùng chung trong `src/common/`: `BaseRepository<T>` + `LeanDocument<T>`, `ParseObjectIdPipe` (message tuỳ chỉnh qua constructor, mặc định `'Invalid ID'`), `toObjectId` / `isDuplicateKeyError`.
-- Module mẫu đã refactor theo kiến trúc này: `src/modules/users` (repositories/, users.constants.ts, users.mapper.ts). Test integration của module dựng bằng `test/helpers/users-testing-module.ts`.
-- Mongoose 9: dùng `returnDocument: 'after'` thay cho option `new: true` (đã deprecated).
-- Hướng phụ thuộc giữa module: chỉ `auth → users`, **không bao giờ** `users → auth` (ví dụ `REFRESH_TTL_MS` nằm ở `users.constants.ts`, `auth.constants.ts` re-export lại).
+- `npm run build` uses SWC (`nest-cli.json` → `builder: "swc"`), so it **does not type-check**. Always run `npx tsc --noEmit` to check types, then `npm test` (unit/integration), plus `npm run test:e2e` when touching the auth flow.
+- MongoDB may be standalone (dev/test use `MongoMemoryServer`), so **do not use multi-document transactions**. To serialise work, use atomic updates or a lease lock (see `LockRepository` in `modules/users`).
+- Shared in `src/common/`: `BaseRepository<T>` + `LeanDocument<T>`, `ParseObjectIdPipe` (custom message via the constructor, default `'Invalid ID'`), `toObjectId` / `isDuplicateKeyError`.
+- Reference module already refactored to this architecture: `src/modules/users` (repositories/, users.constants.ts, users.mapper.ts). Its integration tests are set up with `test/helpers/users-testing-module.ts`.
+- Mongoose 9: use `returnDocument: 'after'` instead of the deprecated `new: true` option.
+- Module dependency direction: only `auth → users`, **never** `users → auth` (for example `REFRESH_TTL_MS` lives in `users.constants.ts` and `auth.constants.ts` re-exports it).
 
-# NGOẠI LỆ ĐÃ DUYỆT
-- **Query của `GET /auth/google/callback` không dùng DTO.** Google gửi thêm tham số không cố định (`scope`, `authuser`, `hd`, `prompt`, `iss`…), mà `ValidationPipe` global bật `forbidNonWhitelisted` sẽ từ chối chúng và làm hỏng đăng nhập. Thay vào đó dùng hàm parse có kiểu `parseCallback()` trong `modules/auth/utils/oauth-tx.ts` (có unit test). Route nào khác nhận tham số từ bên thứ ba cũng làm theo cách này.
+# APPROVED EXCEPTIONS
+- **The query of `GET /auth/google/callback` does not use a DTO.** Google sends extra parameters that vary (`scope`, `authuser`, `hd`, `prompt`, `iss`…), and the global `ValidationPipe` with `forbidNonWhitelisted` would reject them and break sign-in. Instead, use the typed parser `parseCallback()` in `modules/auth/utils/oauth-tx.ts` (unit tested). Any other route that receives third-party parameters should do the same.
 
-# ĐÁNH ĐỔI THIẾT KẾ CỦA AUTH (đã chấp nhận, đừng "sửa" khi chưa hỏi)
-- **Rate limit đăng nhập theo IP (20 lần/phút/route):** cả văn phòng sau một địa chỉ NAT dùng chung hạn mức này. Chấp nhận vì đăng nhập hiếm (phiên kéo dài 7 ngày nhờ refresh). `/auth/refresh` thì giới hạn theo token (30/phút) cộng trần theo IP (300/phút) để không phạt NAT.
-- **`ADMIN_EMAILS` chỉ nâng quyền, không bao giờ hạ:** người có tên trong danh sách sẽ được nâng lại thành admin ở lần đăng nhập kế tiếp, kể cả khi admin khác đã hạ quyền họ. Muốn hạ vĩnh viễn thì phải xoá email đó khỏi `ADMIN_EMAILS` trước.
-- **Access token vẫn hợp lệ sau logout tối đa 15 phút** (JWT không thu hồi được; logout chỉ thu hồi refresh token). User bị disable hoặc hạ quyền mất quyền sau tối đa ~30 giây (cache `UserCacheService` theo từng process).
-- **Rate limit lưu trong bộ nhớ từng process** (`FixedWindow`, có giới hạn cứng số key): chạy nhiều instance thì hạn mức nhân theo số instance.
+# AUTH DESIGN TRADE-OFFS (accepted; do not "fix" without asking)
+- **Login rate limit per IP (20 per minute per route):** a whole office behind one NAT address shares this quota. Accepted because sign-ins are rare (sessions last 7 days thanks to refresh). `/auth/refresh` is limited per token (30/min) plus a per-IP ceiling (300/min) so NAT users are not penalised.
+- **`ADMIN_EMAILS` only promotes, never demotes:** anyone on the list is promoted back to admin at their next sign-in, even if another admin demoted them. To demote someone permanently, first remove their email from `ADMIN_EMAILS`.
+- **An access token stays valid for up to 15 minutes after logout** (JWTs cannot be revoked; logout only revokes the refresh token). A disabled or demoted user loses access within ~30 seconds (per-process `UserCacheService` cache).
+- **Rate limits are kept in each process's memory** (`FixedWindow`, with a hard cap on keys): with several instances, the quota is multiplied by the number of instances.

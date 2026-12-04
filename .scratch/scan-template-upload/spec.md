@@ -1,95 +1,97 @@
-# Spec: Upload template từ file scan
+# Spec: Upload a template from a scanned file
 
 Status: needs-triage
 
-## 1. Bối cảnh
+Vietnamese translation: [spec.vi.md](spec.vi.md).
 
-Hiện tại admin chỉ upload được template dạng `.docx` (`POST /templates/upload`, giới hạn 10 MB, kèm thumbnail tùy chọn). Nhiều biểu mẫu văn phòng thực tế chỉ có ở dạng **giấy đã scan** (PDF scan, ảnh chụp JPG/PNG), nên admin phải tự gõ lại sang Word rồi mới upload được.
+## 1. Context
 
-Tính năng này cho admin upload file scan. Hệ thống sẽ nhận dạng chữ (OCR) để tạo bản nháp nội dung, admin rà soát/chỉnh sửa và đánh dấu chỗ trống `[Nhãn]`, sau đó lưu thành template `.docx` như các template bình thường.
+Today admins can only upload templates as `.docx` (`POST /templates/upload`, 10 MB limit, optional thumbnail). Many real office forms exist only as **scanned paper** (scanned PDFs, JPG/PNG photos), so admins have to retype them in Word before they can upload them.
 
-## 2. Mục tiêu / Ngoài phạm vi
+This feature lets admins upload a scanned file. The system recognises the text (OCR) to produce a draft, the admin reviews/edits it and marks blanks as `[Label]`, then saves it as a `.docx` template like any other.
 
-**Mục tiêu**
-- Biến một biểu mẫu scan thành template `.docx` có thể chỉnh sửa, với tối đa 1 lần rà soát thủ công.
-- Template tạo ra phải dùng được ở mọi chức năng hiện có: preview, "Dùng mẫu", điền chỗ trống, xuất Word/HTML, chia sẻ.
+## 2. Goals / Out of scope
 
-**Ngoài phạm vi (phiên bản này)**
-- Giữ nguyên bố cục pixel-perfect của bản scan (logo, con dấu, chữ ký, bảng phức tạp lồng nhau).
-- Nhận dạng chữ viết tay.
-- Upload hàng loạt nhiều biểu mẫu trong một lần.
-- Cho người dùng thường (không phải admin) upload.
+**Goals**
+- Turn a scanned form into an editable `.docx` template with at most one manual review pass.
+- The resulting template must work with every existing feature: preview, "Use template", fill-in-blanks, Word/HTML export, sharing.
 
-## 3. Người dùng
+**Out of scope (this version)**
+- Pixel-perfect reproduction of the scan's layout (logos, stamps, signatures, complex nested tables).
+- Handwriting recognition.
+- Bulk upload of many forms at once.
+- Uploads by regular (non-admin) users.
 
-- **Admin**: người duy nhất được upload template (giống quyền của `POST /templates/upload` hiện tại, `@Roles('admin')`).
+## 3. Users
+
+- **Admin**: the only role allowed to upload templates (same permission as the current `POST /templates/upload`, `@Roles('admin')`).
 
 ## 4. User stories
 
-1. Là admin, tôi muốn upload file PDF scan hoặc ảnh chụp biểu mẫu để không phải gõ lại toàn bộ nội dung.
-2. Là admin, tôi muốn xem bản nháp nhận dạng được **cạnh** ảnh gốc để dễ đối chiếu và sửa lỗi.
-3. Là admin, tôi muốn các dòng chấm `.......` / gạch `_____` được gợi ý tự động thành chỗ trống `[Nhãn]` để tiết kiệm thời gian.
-4. Là admin, tôi muốn chỉnh sửa bản nháp trong trình soạn thảo quen thuộc (Tiptap) trước khi lưu.
-5. Là admin, tôi muốn hủy bất cứ lúc nào mà không để lại file rác trên server.
+1. As an admin, I want to upload a scanned PDF or a photo of a form so I don't have to retype it.
+2. As an admin, I want to see the recognised draft **next to** the original image so I can compare and fix errors easily.
+3. As an admin, I want dotted `.......` / underscored `_____` lines to be suggested automatically as `[Label]` blanks to save time.
+4. As an admin, I want to edit the draft in the familiar editor (Tiptap) before saving.
+5. As an admin, I want to cancel at any time without leaving junk files on the server.
 
-## 5. Luồng chức năng
+## 5. Functional flow
 
 ```
-[Chọn "Tải lên từ bản scan"] → [Chọn file] → [Nhận dạng (OCR)]
-      → [Màn hình rà soát: ảnh gốc | bản nháp có thể sửa]
-      → [Nhập thông tin: tên, danh mục, mô tả, tags, thumbnail]
-      → [Lưu] → tạo .docx → tạo bản ghi Template
+[Choose "Upload from scan"] → [Choose file] → [Recognise (OCR)]
+      → [Review screen: original image | editable draft]
+      → [Enter details: name, category, description, tags, thumbnail]
+      → [Save] → build .docx → create Template record
 ```
 
-1. Ở trang upload template, admin chọn tab/chế độ **"Từ bản scan"** (bên cạnh chế độ "Từ file Word" hiện có).
-2. Admin chọn 1 file. Frontend kiểm tra định dạng và kích thước trước khi gửi.
-3. Backend nhận file, chạy OCR, trả về **bản nháp HTML** + ảnh xem trước từng trang. Trong lúc chờ, UI hiển thị tiến trình (đang xử lý trang x/y).
-4. Màn hình rà soát:
-   - Trái: ảnh gốc từng trang (zoom, chuyển trang).
-   - Phải: editor Tiptap chứa bản nháp, đã có sẵn các công cụ định dạng (đậm, nghiêng, gạch chân, căn lề, bảng).
-   - Các đoạn có độ tin cậy OCR thấp được **tô màu cảnh báo** để admin ưu tiên kiểm tra.
-   - Các chỗ trống được gợi ý hiển thị dạng `[Chỗ trống 1]`, `[Chỗ trống 2]`… để admin đổi tên thành nhãn có nghĩa (`[Họ và tên]`, `[Ngày sinh]`…).
-   - Nút "Chèn chỗ trống" để thêm `[Nhãn]` thủ công tại vị trí con trỏ.
-5. Admin nhập metadata (giống form upload hiện tại). Thumbnail mặc định = ảnh trang 1 của bản scan, admin có thể thay.
-6. Bấm **Lưu**: backend chuyển HTML → `.docx` (dùng `html-to-docx` sẵn có), lưu vào `public/templates/`, tạo bản ghi Template như luồng upload thường.
-7. Bấm **Hủy** hoặc rời trang: bản nháp và file tạm bị xóa (có cảnh báo "thay đổi chưa lưu" như editor tài liệu hiện có).
+1. On the template upload page, the admin picks the **"From scan"** tab/mode (next to the existing "From Word file" mode).
+2. The admin chooses one file. The frontend checks format and size before sending.
+3. The backend receives the file, runs OCR and returns an **HTML draft** plus a preview image of each page. While waiting, the UI shows progress (processing page x/y).
+4. Review screen:
+   - Left: the original image of each page (zoom, page navigation).
+   - Right: the Tiptap editor with the draft and the usual formatting tools (bold, italic, underline, alignment, tables).
+   - Passages with low OCR confidence are **highlighted as warnings** so the admin checks them first.
+   - Suggested blanks appear as `[Blank 1]`, `[Blank 2]`… for the admin to rename to meaningful labels (`[Full name]`, `[Date of birth]`…).
+   - An "Insert blank" button adds a `[Label]` manually at the cursor.
+5. The admin enters metadata (same as the current upload form). The default thumbnail is page 1 of the scan; the admin can replace it.
+6. **Save**: the backend converts HTML → `.docx` (using the existing `html-to-docx`), stores it in `public/templates/` and creates the Template record as in the normal upload flow.
+7. **Cancel** or leaving the page: the draft and temporary files are deleted (with an "unsaved changes" warning like the existing document editor).
 
-## 6. Yêu cầu chức năng
+## 6. Functional requirements
 
-| ID | Yêu cầu |
+| ID | Requirement |
 | --- | --- |
-| FR-01 | Chỉ admin truy cập được chức năng và các API liên quan. Người không phải admin nhận 403. |
-| FR-02 | Định dạng chấp nhận: `.pdf`, `.jpg`/`.jpeg`, `.png`. Kiểm tra cả MIME type lẫn magic bytes, không chỉ đuôi file. |
-| FR-03 | Kích thước tối đa 20 MB/file; PDF tối đa 10 trang. Vượt giới hạn → báo lỗi rõ ràng, không xử lý. |
-| FR-04 | OCR hỗ trợ **tiếng Việt có dấu** (và tiếng Anh). Kết quả giữ thứ tự đoạn văn và xuống dòng. |
-| FR-05 | Nếu PDF đã có lớp text (PDF số, không phải scan), dùng text sẵn có thay vì OCR. |
-| FR-06 | Tự động nhận diện: tiêu đề (chữ in hoa/căn giữa ở đầu trang) → heading căn giữa; quốc hiệu/tiêu ngữ ("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM / Độc lập – Tự do – Hạnh phúc") → căn giữa, đậm. |
-| FR-07 | Tự động gợi ý chỗ trống: chuỗi ≥ 4 dấu `.` hoặc `…` hoặc `_` liên tiếp được thay bằng `[Chỗ trống N]`. Nếu ngay trước là một nhãn kết thúc bằng `:` (vd. `Họ và tên: ......`), dùng nhãn đó làm gợi ý: `[Họ và tên]`. Bước này phải **chịu được nhiễu OCR**: benchmark cho thấy không engine nào giữ nguyên quá 63% chỗ trống (`[` hay bị đọc thành `\|`, `/`, `1`; `]` thành `J`, `1`), nên phải nhận cả các biến thể này. |
-| FR-08 | Đánh dấu các từ/đoạn có độ tin cậy OCR < ngưỡng (mặc định 70%) để admin rà soát. Đánh dấu này **không** được lưu vào `.docx` cuối. |
-| FR-09 | Trước khi lưu, bản nháp phải có ít nhất 1 ký tự nội dung; nếu không có chỗ trống `[...]` nào thì hiển thị cảnh báo (không chặn). |
-| FR-10 | Template lưu ra là `.docx` hợp lệ, mở được bằng Word, và đi qua được luồng `GET /templates/:id/content` (mammoth) mà không lỗi. |
-| FR-11 | HTML bản nháp phải được sanitize (dùng `helpers/sanitize.ts`) trước khi chuyển sang `.docx`. |
-| FR-12 | Tùy chọn lưu kèm file scan gốc để tham khảo sau (trường `sourceScanPath` trên Template). *(Cần chốt — xem mục 10.)* |
-| FR-13 | File tạm (ảnh trang, kết quả OCR) bị xóa sau khi lưu thành công, khi admin hủy, hoặc tự hết hạn sau 24 giờ. |
-| FR-14 | Xử lý lỗi: file hỏng/không đọc được, OCR không ra chữ nào, OCR quá thời gian → thông báo lỗi tiếng Việt dễ hiểu và cho phép thử lại hoặc chọn file khác. |
+| FR-01 | Only admins can access the feature and its APIs. Non-admins get 403. |
+| FR-02 | Accepted formats: `.pdf`, `.jpg`/`.jpeg`, `.png`. Check both MIME type and magic bytes, not just the extension. |
+| FR-03 | Max 20 MB per file; PDFs max 10 pages. Over the limit → clear error, no processing. |
+| FR-04 | OCR supports **Vietnamese with diacritics** (and English). The result keeps paragraph order and line breaks. |
+| FR-05 | If the PDF already has a text layer (born-digital, not scanned), use that text instead of OCR. |
+| FR-06 | Automatic detection: title (upper case/centred at the top of the page) → centred heading; national motto ("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM / Độc lập – Tự do – Hạnh phúc") → centred, bold. |
+| FR-07 | Automatic blank suggestion: a run of ≥ 4 `.`, `…` or `_` is replaced with `[Blank N]`. If it directly follows a label ending in `:` (e.g. `Full name: ......`), use that label as the suggestion: `[Full name]`. This step must be **robust to OCR noise**: the benchmark shows no engine keeps more than 63% of blanks intact (`[` is often read as `\|`, `/`, `1`; `]` as `J`, `1`), so these variants must be accepted. |
+| FR-08 | Mark words/passages with OCR confidence below a threshold (default 70%) for review. These marks are **not** saved in the final `.docx`. |
+| FR-09 | Before saving, the draft must contain at least 1 character of content; if it has no `[...]` blank, show a warning (non-blocking). |
+| FR-10 | The saved template is a valid `.docx` that opens in Word and goes through `GET /templates/:id/content` (mammoth) without errors. |
+| FR-11 | The draft HTML must be sanitised (with `helpers/sanitize.ts`) before conversion to `.docx`. |
+| FR-12 | Optionally keep the original scan for later reference (a `sourceScanPath` field on Template). *(To be decided — see section 10.)* |
+| FR-13 | Temporary files (page images, OCR results) are deleted after a successful save, when the admin cancels, or automatically after 24 hours. |
+| FR-14 | Error handling: corrupt/unreadable file, OCR finds no text, OCR timeout → a clear error message in Vietnamese, with the option to retry or choose another file. |
 
-## 7. Yêu cầu phi chức năng
+## 7. Non-functional requirements
 
-| ID | Yêu cầu |
+| ID | Requirement |
 | --- | --- |
-| NFR-01 | Thời gian OCR: ≤ 10 giây/trang A4 300 DPI ở môi trường chuẩn; tổng request không quá 120 giây. *(Phương án self-host Paddle + VietOCR đo được 107–137 giây/trang trên CPU, không đạt nếu không có GPU hoặc tối ưu ONNX.)* |
-| NFR-02 | Độ chính xác: CER ≤ 5% (kể cả dấu) với bản scan rõ nét 300 DPI, đánh máy; bảng có viền không được mất. Đo bằng `ocrbench/` trên bộ scan thật trước khi chọn engine. *(Engine local tốt nhất đạt CER 4,2–4,6% trên ảnh giả lập.)* |
-| NFR-03 | Không chặn event loop của NestJS: OCR chạy ở worker/hàng đợi riêng. |
-| NFR-04 | Bảo mật: nếu dùng dịch vụ OCR bên ngoài, phải được duyệt vì nội dung biểu mẫu có thể chứa dữ liệu cá nhân; key cấu hình qua `.env` và được thêm vào `config/env.validation.ts`. Nếu không có key, chức năng "Từ bản scan" bị ẩn, server vẫn khởi động bình thường. |
-| NFR-07 | Engine OCR có thể thay thế: logic nghiệp vụ chỉ phụ thuộc vào interface `OcrEngine` (mục 11), không phụ thuộc vào SDK của nhà cung cấp. |
-| NFR-05 | Giới hạn tần suất: tối đa 10 lượt OCR/phút/admin (tận dụng `rate-limit.guard.ts`). |
-| NFR-06 | UI hoạt động tốt trên màn hình ≥ 1280px; dưới đó, ảnh gốc và editor xếp chồng theo chiều dọc. |
+| NFR-01 | OCR time: ≤ 10 seconds per A4 page at 300 DPI in the standard environment; the whole request no more than 120 seconds. *(The self-hosted Paddle + VietOCR option measured 107–137 seconds/page on CPU, which fails this without a GPU or ONNX optimisation.)* |
+| NFR-02 | Accuracy: CER ≤ 5% (including diacritics) on clear 300 DPI typed scans; bordered tables must not be lost. Measure with `ocrbench/` on a set of real scans before choosing an engine. *(The best local engine reached CER 4.2–4.6% on simulated images.)* |
+| NFR-03 | Do not block the NestJS event loop: OCR runs in a separate worker/queue. |
+| NFR-04 | Security: an external OCR service must be approved, since form content may include personal data; keys are configured via `.env` and added to `config/env.validation.ts`. Without a key, the "From scan" feature is hidden and the server still starts normally. |
+| NFR-07 | Swappable OCR engine: business logic depends only on the `OcrEngine` interface (section 11), not on a provider SDK. |
+| NFR-05 | Rate limit: at most 10 OCR runs per minute per admin (reusing `rate-limit.guard.ts`). |
+| NFR-06 | The UI works well on screens ≥ 1280px; below that, the original image and the editor stack vertically. |
 
-## 8. Thiết kế API đề xuất
+## 8. Proposed API
 
-**1. Tạo bản nháp từ scan**
+**1. Create a draft from a scan**
 
-`POST /templates/scan` — `multipart/form-data`, field `file`. Quyền: admin.
+`POST /templates/scan` — `multipart/form-data`, field `file`. Permission: admin.
 
 ```json
 {
@@ -105,103 +107,103 @@ Tính năng này cho admin upload file scan. Hệ thống sẽ nhận dạng ch�
 }
 ```
 
-**2. Lưu template từ bản nháp**
+**2. Save a template from the draft**
 
-`POST /templates/scan/:draftId/commit` — `multipart/form-data`: `name`, `category`, `description?`, `tags?`, `html`, `thumbnail?` (nếu không gửi thì dùng ảnh trang 1). Trả về `{ _id }` giống `POST /templates/upload`.
+`POST /templates/scan/:draftId/commit` — `multipart/form-data`: `name`, `category`, `description?`, `tags?`, `html`, `thumbnail?` (page 1 image if omitted). Returns `{ _id }` like `POST /templates/upload`.
 
-**3. Hủy bản nháp**
+**3. Cancel the draft**
 
-`DELETE /templates/scan/:draftId` — xóa file tạm.
+`DELETE /templates/scan/:draftId` — deletes the temporary files.
 
-Bản nháp lưu tạm trong collection `scan_drafts` (TTL index 24h) hoặc trên đĩa ở `tmp/scan-drafts/<draftId>/`, **không** nằm trong thư mục `public/`. Ảnh trang trả về qua endpoint có kiểm tra quyền admin.
+Drafts are stored temporarily in a `scan_drafts` collection (24h TTL index) or on disk at `tmp/scan-drafts/<draftId>/`, **never** inside `public/`. Page images are served through an endpoint that checks admin permission.
 
-## 9. Tiêu chí nghiệm thu
+## 9. Acceptance criteria
 
-- [ ] Admin upload PDF scan 2 trang của "Đơn xin nghỉ phép" → nhận bản nháp trong ≤ 20 giây, đủ cả 2 trang, đúng dấu tiếng Việt.
-- [ ] Dòng `Họ và tên: ...................` được gợi ý thành `[Họ và tên]`.
-- [ ] Admin sửa bản nháp, nhập metadata, bấm Lưu → template mới xuất hiện trong danh sách, preview đúng, bấm "Dùng mẫu" và điền chỗ trống bình thường.
-- [ ] File `.docx` tải về mở được bằng Microsoft Word.
-- [ ] Upload file `.exe` đổi tên thành `.pdf` → bị từ chối (400).
-- [ ] Upload PDF 11 trang hoặc file 25 MB → bị từ chối với thông báo rõ ràng.
-- [ ] Người dùng không phải admin gọi `POST /templates/scan` → 403.
-- [ ] Bấm Hủy → thư mục bản nháp bị xóa; bản nháp bị bỏ quên tự xóa sau 24 giờ.
-- [ ] Ảnh mờ/trống không có chữ → thông báo "Không nhận dạng được nội dung", không tạo bản nháp rỗng.
+- [ ] An admin uploads a 2-page scanned PDF of "Đơn xin nghỉ phép" (leave request) → gets a draft within ≤ 20 seconds, with both pages and correct Vietnamese diacritics.
+- [ ] The line `Họ và tên: ...................` is suggested as `[Họ và tên]`.
+- [ ] The admin edits the draft, enters metadata and clicks Save → the new template appears in the list, previews correctly, and "Use template" plus fill-in-blanks work normally.
+- [ ] The downloaded `.docx` opens in Microsoft Word.
+- [ ] Uploading an `.exe` renamed to `.pdf` → rejected (400).
+- [ ] Uploading an 11-page PDF or a 25 MB file → rejected with a clear message.
+- [ ] A non-admin calling `POST /templates/scan` → 403.
+- [ ] Clicking Cancel → the draft folder is deleted; a forgotten draft is deleted automatically after 24 hours.
+- [ ] A blurry/blank image with no text → message "Không nhận dạng được nội dung" (no content recognised), and no empty draft is created.
 
-## 10. Câu hỏi mở (cần chốt trước khi chia ticket)
+## 10. Open questions (to settle before splitting into tickets)
 
-1. **Có được gửi bản scan lên dịch vụ cloud không?** Câu trả lời quyết định phương án ở mục 11: có → Azure Document Intelligence Layout (ứng viên thay thế: Claude vision); không → service Python chạy Paddle + VietOCR. Chi tiết so sánh engine ở [ocr-research.md](ocr-research.md).
-2. **Bảng biểu**: có cần nhận diện bảng (vd. bảng báo giá) thành bảng Tiptap ngay ở bản này, hay chỉ xuất text thuần?
-3. **Lưu file scan gốc** (FR-12): có giữ lại không? Nếu có thì người dùng thường có được xem không?
-4. **Ngưỡng độ tin cậy** (FR-08) và giới hạn trang/kích thước (FR-03) có cần cấu hình qua `.env` không?
-5. Có cần hỗ trợ **chụp trực tiếp bằng camera** trên điện thoại không, hay chỉ chọn file?
-6. Ai cung cấp 10–20 bản scan **thật** để chạy vòng thử cuối cùng trước khi chốt engine?
+1. **May scans be sent to a cloud service?** The answer decides the option in section 11: yes → Azure Document Intelligence Layout (alternative candidate: Claude vision); no → a Python service running Paddle + VietOCR. Engine comparison in [ocr-research.md](ocr-research.md).
+2. **Tables**: should tables (e.g. a price quotation) become Tiptap tables in this version, or plain text only?
+3. **Keeping the original scan** (FR-12): keep it or not? If yes, may regular users see it?
+4. Should the **confidence threshold** (FR-08) and the page/size limits (FR-03) be configurable via `.env`?
+5. Is **direct camera capture** on phones needed, or only file picking?
+6. Who provides 10–20 **real** scans for the final trial run before choosing the engine?
 
-## 11. Giải pháp đề xuất
+## 11. Proposed solution
 
-Dựa trên [ocr-research.md](ocr-research.md) (benchmark 3 engine local trên 7 template seed, cộng với tài liệu chính thức của các engine cloud).
+Based on [ocr-research.md](ocr-research.md) (a benchmark of 3 local engines on the 7 seed templates, plus the official documentation of the cloud engines).
 
-### 11.1 Kiến trúc
+### 11.1 Architecture
 
 ```
 Admin upload ─▶ TemplatesController (POST /templates/scan)
                     │
                     ▼
-              ScanDraftService ── lưu file tạm, tách PDF thành ảnh trang (FR-05: PDF có sẵn lớp text thì bỏ qua OCR)
+              ScanDraftService ── stores temp files, splits PDF into page images (FR-05: skip OCR if the PDF has a text layer)
                     │
                     ▼
-        OcrEngine (interface) ◀── chọn qua OCR_ENGINE trong .env
-          ├─ AzureLayoutOcrEngine      (đề xuất chính, nếu được dùng cloud)
-          ├─ ClaudeVisionOcrEngine     (ứng viên thay thế, dùng trong vòng thử)
-          └─ LocalPaddleVietOcrEngine  (HTTP tới service Python, nếu không được dùng cloud)
-                    │  trả về OcrPage[]: các block {kind: title|heading|paragraph|table, text, words[{text, confidence}], bbox}
+        OcrEngine (interface) ◀── chosen via OCR_ENGINE in .env
+          ├─ AzureLayoutOcrEngine      (main proposal, if cloud is allowed)
+          ├─ ClaudeVisionOcrEngine     (alternative candidate, used in the trial run)
+          └─ LocalPaddleVietOcrEngine  (HTTP to a Python service, if cloud is not allowed)
+                    │  returns OcrPage[]: blocks {kind: title|heading|paragraph|table, text, words[{text, confidence}], bbox}
                     ▼
-            OcrPostProcessor (dùng chung, không phụ thuộc engine)
-              ├─ nhận diện quốc hiệu/tiêu đề        (FR-06)
-              ├─ nhận diện chỗ trống, chịu được nhiễu (FR-07)
-              ├─ đánh dấu từ có độ tin cậy thấp      (FR-08)
-              └─ dựng HTML (bảng → <table>) + sanitize (FR-11)
+            OcrPostProcessor (shared, engine-independent)
+              ├─ detect national motto/title         (FR-06)
+              ├─ detect blanks, robust to noise      (FR-07)
+              ├─ mark low-confidence words           (FR-08)
+              └─ build HTML (tables → <table>) + sanitise (FR-11)
                     │
                     ▼
-            Bản nháp → màn hình rà soát (Tiptap) → commit → html-to-docx → Template
+            Draft → review screen (Tiptap) → commit → html-to-docx → Template
 ```
 
-- `OcrEngine` chỉ làm một việc: **ảnh → block có cấu trúc**. Mọi quy tắc nghiệp vụ nằm trong `OcrPostProcessor`, nên test được bằng dữ liệu giả mà không cần gọi engine thật.
-- OCR chạy bất đồng bộ (NFR-03): `POST /templates/scan` trả về `draftId` ngay với trạng thái `processing`, frontend poll `GET /templates/scan/:draftId` để lấy tiến độ từng trang. Cách này thay cho response đồng bộ ở mục 8.
+- `OcrEngine` does one thing only: **image → structured blocks**. All business rules live in `OcrPostProcessor`, so they can be tested with fake data without calling a real engine.
+- OCR runs asynchronously (NFR-03): `POST /templates/scan` immediately returns a `draftId` with status `processing`, and the frontend polls `GET /templates/scan/:draftId` for per-page progress. This replaces the synchronous response in section 8.
 
-### 11.2 Lý do chọn engine
+### 11.2 Engine choice
 
-| Phương án | Kết luận | Lý do chính |
+| Option | Verdict | Main reasons |
 | --- | --- | --- |
-| Azure Document Intelligence – Layout | **Chọn** (nếu được dùng cloud) | Hỗ trợ tiếng Việt in chính thức; trả về bảng, vai trò tiêu đề và độ tin cậy từng từ, khớp thẳng FR-06, FR-08 và bước dựng HTML; không phải vận hành gì; gói F0 đủ cho dev |
-| Claude vision (Sonnet 5.5) | Thử song song trong vòng thử | Sinh thẳng HTML có bảng và có thể gợi ý nhãn chỗ trống; khoảng $0,02/trang (ước tính); rủi ro diễn giải lại thay vì chép nguyên văn, không có độ tin cậy từng từ |
-| Paddle (tìm vùng chữ) + VietOCR (đọc chữ), self-host | Chọn **chỉ khi** không được dùng cloud | Chính xác nhất trong nhóm local (CER 4,2–4,6%, giữ bảng); nhưng 107–137 giây/trang trên CPU, nặng khoảng 2 GB, hỏng 2 lần khi cài, VietOCR không còn được bảo trì |
-| tesseract.js | Không chọn | Tích hợp dễ nhất và nhanh, nhưng mất toàn bộ bảng có viền và tiêu đề lớn |
-| DeepDoc, PaddleOCR `lang='vi'` | Loại | Bộ ký tự thiếu phần lớn chữ có dấu tiếng Việt |
+| Azure Document Intelligence – Layout | **Chosen** (if cloud is allowed) | Officially supports printed Vietnamese; returns tables, title roles and per-word confidence, matching FR-06, FR-08 and the HTML build step directly; nothing to operate; the F0 tier is enough for development |
+| Claude vision (Sonnet 5.5) | Trial in parallel | Produces HTML with tables directly and can suggest blank labels; about $0.02/page (estimate); risk of paraphrasing instead of transcribing verbatim, no per-word confidence |
+| Paddle (text detection) + VietOCR (recognition), self-hosted | Chosen **only if** cloud is not allowed | Most accurate of the local options (CER 4.2–4.6%, keeps tables); but 107–137 seconds/page on CPU, about 2 GB installed, broke twice during installation, VietOCR is no longer maintained |
+| tesseract.js | Not chosen | Easiest to integrate and fast, but loses all bordered tables and large titles |
+| DeepDoc, PaddleOCR `lang='vi'` | Rejected | Their character sets lack most Vietnamese letters with diacritics |
 
-### 11.3 Các bước triển khai (gợi ý chia ticket)
+### 11.3 Implementation steps (suggested tickets)
 
-1. **Vòng thử engine:** chạy `ocrbench/` trên 10–20 bản scan thật cho Azure Layout và Claude vision, chốt engine theo NFR-02 và chi phí thực tế. *(Bị chặn bởi câu hỏi mở 1 và 6.)*
-2. Interface `OcrEngine`, kiểu `OcrPage`/`OcrBlock`, cộng một engine giả (fake) cho test.
-3. `OcrPostProcessor` với unit test: quốc hiệu/tiêu đề, chỗ trống chịu nhiễu (dùng các biến thể lỗi thu được từ benchmark), độ tin cậy thấp, bảng → HTML, sanitize.
-4. Engine thật đã chốt ở bước 1, kèm cấu hình `.env` và `env.validation.ts`.
-5. `ScanDraftService` + API: upload, kiểm tra magic bytes, tách trang PDF, xử lý bất đồng bộ, TTL 24 giờ, commit thành `.docx`, hủy.
-6. Frontend: tab "Từ bản scan", màn hình rà soát chia đôi, tô màu chữ có độ tin cậy thấp, đổi tên chỗ trống, chèn chỗ trống.
-7. E2E theo tiêu chí nghiệm thu ở mục 9.
+1. **Engine trial run:** run `ocrbench/` on 10–20 real scans for Azure Layout and Claude vision, and choose the engine by NFR-02 and actual cost. *(Blocked by open questions 1 and 6.)*
+2. The `OcrEngine` interface, `OcrPage`/`OcrBlock` types, plus a fake engine for tests.
+3. `OcrPostProcessor` with unit tests: national motto/title, noise-robust blanks (using the error variants collected by the benchmark), low confidence, tables → HTML, sanitising.
+4. The real engine chosen in step 1, with `.env` and `env.validation.ts` configuration.
+5. `ScanDraftService` + API: upload, magic-byte check, PDF page splitting, async processing, 24-hour TTL, commit to `.docx`, cancel.
+6. Frontend: "From scan" tab, split review screen, low-confidence highlighting, blank renaming, blank insertion.
+7. E2E per the acceptance criteria in section 9.
 
 ## Comments
 
-**2026-12-03 — Đánh giá DeepDoc (RAGFlow) cho câu hỏi mở số 1: không phù hợp.**
-- Bộ ký tự của model OCR (`ocr.res` trên HF `InfiniFlow/deepdoc`) có 6622 ký tự, chủ yếu là chữ Hán. Trong 67 chữ cái tiếng Việt có dấu, chỉ 9 chữ có trong bộ này (`á à é è í ì ó ò ú`). Không có `ă â đ ê ô ơ ư` và cũng không có các chữ mang dấu hỏi, ngã, nặng.
-- Đo trên 7 template seed: 19,5% số ký tự và 68,2% số từ chứa ít nhất một ký tự mà model không thể trả về. Vậy ít nhất khoảng 2/3 số từ sẽ sai, và đây mới là mức tối thiểu.
-- Chỉ nên cân nhắc phần layout/nhận diện bảng của DeepDoc, kết hợp với một engine OCR tiếng Việt khác.
+**2026-12-03 — Assessment of DeepDoc (RAGFlow) for open question 1: not suitable.**
+- The OCR model's character set (`ocr.res` on HF `InfiniFlow/deepdoc`) has 6,622 characters, mostly Chinese. Of the 67 Vietnamese letters with diacritics, only 9 are present (`á à é è í ì ó ò ú`). It has no `ă â đ ê ô ơ ư`, and none of the letters with hook, tilde or dot-below tones.
+- Measured on the 7 seed templates: 19.5% of characters and 68.2% of words contain at least one character the model cannot output. So at least about 2/3 of words would be wrong, and that is only the lower bound.
+- Only DeepDoc's layout/table detection is worth considering, combined with a different Vietnamese OCR engine.
 
-**2026-12-03 — Triển khai bản đầu với Azure Document Intelligence (Layout).**
-- Backend: `backend/src/modules/templates/scan/`. Gồm interface `OcrEngine`; `AzureLayoutOcrEngine` gọi REST API `2024-11-30`, chia 2 trang mỗi request theo giới hạn của F0; `azureLayoutToPages`; `buildDraft` (FR-06, FR-07, FR-08); `ScanDraftsService` lưu bản nháp trên đĩa ở `storage/scan-drafts/`, xử lý nền, hết hạn sau 24 giờ; controller `templates/scan` với giới hạn 10 lượt/phút.
-- Frontend: tab "Từ bản scan" ở `/templates/new`, chỉ hiện khi backend đã cấu hình OCR.
-- Khác với spec:
-  - Ảnh gốc hiển thị ngay cạnh bản nháp; riêng PDF mở ở tab mới, chưa render ảnh từng trang.
-  - Thumbnail mặc định chỉ có khi file là ảnh.
-  - FR-05 do Azure tự xử lý, vì Layout đọc được cả lớp text của PDF số.
-  - Bản nháp lưu trên đĩa thay vì collection `scan_drafts`.
-  - Chưa làm FR-12 (vẫn là câu hỏi mở 3).
-- Chưa kiểm thử với Azure thật (chưa có key). Cần kiểm tra lại: `pageNumber` trả về khi gửi tham số `pages=3-4`, và mã lỗi khi file vượt 4 MB.
+**2026-12-03 — First implementation with Azure Document Intelligence (Layout).**
+- Backend: `backend/src/modules/templates/scan/`. Includes the `OcrEngine` interface; `AzureLayoutOcrEngine` calling REST API `2024-11-30`, 2 pages per request per the F0 limit; `azureLayoutToPages`; `buildDraft` (FR-06, FR-07, FR-08); `ScanDraftsService` storing drafts on disk in `storage/scan-drafts/`, background processing, 24-hour expiry; the `templates/scan` controller limited to 10 runs per minute.
+- Frontend: a "From scan" tab on `/templates/new`, shown only when the backend has OCR configured.
+- Differences from the spec:
+  - The original image is shown right next to the draft; PDFs open in a new tab, with no per-page image rendering yet.
+  - The default thumbnail exists only when the file is an image.
+  - FR-05 is handled by Azure itself, since Layout also reads the text layer of born-digital PDFs.
+  - Drafts are stored on disk instead of a `scan_drafts` collection.
+  - FR-12 is not done (still open question 3).
+- Not yet tested against real Azure (no key yet). To verify: the `pageNumber` returned when sending `pages=3-4`, and the error code when a file exceeds 4 MB.

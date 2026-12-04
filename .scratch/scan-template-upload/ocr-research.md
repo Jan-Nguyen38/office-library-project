@@ -1,133 +1,135 @@
-# Nghiên cứu engine OCR tiếng Việt cho chức năng upload template từ bản scan
+# Research: Vietnamese OCR engines for uploading templates from scans
 
-Ngày: 2026-12-03 · Liên quan: [spec.md](spec.md), câu hỏi mở số 1
+Date: 2026-12-03 · Related: [spec.md](spec.md), open question 1
+
+Vietnamese translation: [ocr-research.vi.md](ocr-research.vi.md).
 
 ## TL;DR
 
-- **Không dùng engine nào "để nguyên" được.** Hai engine phổ biến nhất (DeepDoc, PaddleOCR với `lang='vi'`) có bộ ký tự thiếu phần lớn chữ có dấu của tiếng Việt, nên đọc sai từ gốc.
-- **Engine chạy local tốt nhất là PaddleOCR (chỉ dùng phần tìm vùng chữ) ghép với VietOCR (phần đọc chữ):** CER khoảng 4–5%, giữ được bảng. Nhưng nó chạy **107–137 giây/trang** trên CPU của máy test, cài nặng (khoảng 2 GB) và hỏng 2 lần khi cài.
-- **Tesseract** dễ tích hợp nhất (chạy thẳng trong NestJS, khoảng 1,5 giây/trang) và đọc văn bản thường tốt, nhưng **bỏ sót toàn bộ bảng có kẻ viền và tiêu đề cỡ lớn**.
-- **Không engine nào giữ nguyên được quá 63% chỗ trống `[...]`.** Bước nhận diện chỗ trống phải chịu được nhiễu, và admin phải rà soát.
-- **Đề xuất:** đặt các engine sau một interface `OcrEngine` dùng chung. Engine chính là dịch vụ cloud có trả về bảng và độ tin cậy từng từ (Azure Document Intelligence – Layout), chọn sau một vòng thử với bản scan thật. Phương án self-host (Paddle + VietOCR) chỉ dùng khi chính sách không cho dữ liệu ra ngoài.
+- **No engine can be used "as is".** The two most popular engines (DeepDoc, PaddleOCR with `lang='vi'`) have character sets missing most Vietnamese letters with diacritics, so they misread at the root.
+- **The best local engine is PaddleOCR (text detection only) combined with VietOCR (recognition):** CER about 4–5%, keeps tables. But it runs at **107–137 seconds/page** on the test machine's CPU, is heavy to install (about 2 GB) and broke twice during installation.
+- **Tesseract** is the easiest to integrate (runs directly in NestJS, about 1.5 seconds/page) and reads plain text well, but **misses every bordered table and large-font title**.
+- **No engine keeps more than 63% of `[...]` blanks intact.** Blank detection must be robust to noise, and the admin must review.
+- **Recommendation:** put engines behind a shared `OcrEngine` interface. The main engine is a cloud service that returns tables and per-word confidence (Azure Document Intelligence – Layout), chosen after a trial run with real scans. The self-hosted option (Paddle + VietOCR) is only for when policy forbids data leaving the premises.
 
-## 1. Phương pháp benchmark
+## 1. Benchmark method
 
-- **Dữ liệu:** 7 template seed của dự án (3.948 ký tự, 943 từ, 139 chỗ trống `[...]`). Mỗi template được render bằng Chrome headless thành ảnh A4 khoảng 240 DPI (bản **clean**), rồi tạo thêm bản **scan** giả lập: thu nhỏ còn 80%, xoay ±0,8–1,2°, làm mờ, nền giấy xám, nhiễu và nén JPEG q=60.
-- **Văn bản gốc để so:** lấy từ chính các file `.docx` (mammoth `extractRawText`).
-- **Chỉ số:**
-  - CER/WER: khoảng cách Levenshtein trên văn bản đã chuẩn hoá NFC và khoảng trắng.
-  - `CER_không_dấu`: CER sau khi bỏ dấu. Nếu CER gần bằng `CER_không_dấu` thì lỗi chủ yếu không nằm ở dấu, mà là mất chữ, thiếu bảng hoặc sai thứ tự.
-  - Tỷ lệ chỗ trống `[...]` giữ nguyên được.
-- **Môi trường:** Windows 11, chỉ CPU, Python 3.12, Node 22. PaddleOCR 3.8 (paddlepaddle 3.3.1), VietOCR `vgg_transformer` (torch 2.15 CPU), tesseract.js (model `vie` mặc định).
-- **Script:** [ocrbench/](ocrbench/).
+- **Data:** the project's 7 seed templates (3,948 characters, 943 words, 139 `[...]` blanks). Each template was rendered with headless Chrome to an A4 image at about 240 DPI (the **clean** set), then a simulated **scan** set was made: scaled down to 80%, rotated ±0.8–1.2°, blurred, grey paper background, noise and JPEG compression at q=60.
+- **Ground truth:** taken from the `.docx` files themselves (mammoth `extractRawText`).
+- **Metrics:**
+  - CER/WER: Levenshtein distance on text normalised to NFC and whitespace.
+  - `CER_no_diacritics`: CER after stripping diacritics. If CER is close to `CER_no_diacritics`, the errors are mostly not diacritics but missing text, lost tables or wrong order.
+  - Share of `[...]` blanks kept intact.
+- **Environment:** Windows 11, CPU only, Python 3.12, Node 22. PaddleOCR 3.8 (paddlepaddle 3.3.1), VietOCR `vgg_transformer` (torch 2.15 CPU), tesseract.js (default `vie` model).
+- **Scripts:** [ocrbench/](ocrbench/).
 
-**Hạn chế:** đây là ảnh render từ file Word nên sạch hơn bản scan thật (không có dấu đỏ, chữ ký, giấy nhàu, dòng chấm `.....`). Hãy coi các con số là **giới hạn trên** của độ chính xác. Các engine cloud **không được chạy thử** vì không có API key, chỉ đánh giá qua tài liệu chính thức.
+**Limitations:** these are images rendered from Word files, so they are cleaner than real scans (no red stamps, signatures, crumpled paper or dotted `.....` lines). Treat the numbers as an **upper bound** on accuracy. The cloud engines **were not run** because there were no API keys; they were assessed from official documentation only.
 
-## 2. Kết quả đo
+## 2. Results
 
-| Engine | Bộ ảnh | CER | WER | CER không dấu | Giữ chỗ trống `[...]` | Giây/trang (CPU) |
+| Engine | Image set | CER | WER | CER without diacritics | `[...]` blanks kept | Seconds/page (CPU) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| **Paddle (tìm vùng chữ) + VietOCR (đọc chữ)** | clean | **4,6%** | **12,9%** | 4,4% | 56% | 137 |
-| | scan | **4,2%** | **10,9%** | 4,0% | 63% | 107 |
-| PaddleOCR `lang='vi'` | clean | 12,3% | 52,6% | 10,5% | 35% | 113 |
-| | scan | 13,5% | 55,1% | 9,8% | 41% | 84 |
-| tesseract.js `vie` | clean | 14,0% | 21,8% | 13,4% | 61% | 1,8 |
-| | scan | 17,2% | 25,8% | 16,6% | 60% | 1,2 |
-| DeepDoc (RAGFlow) | — | không chạy | ≥ 68% (tối thiểu, suy từ bộ ký tự) | — | — | — |
+| **Paddle (detection) + VietOCR (recognition)** | clean | **4.6%** | **12.9%** | 4.4% | 56% | 137 |
+| | scan | **4.2%** | **10.9%** | 4.0% | 63% | 107 |
+| PaddleOCR `lang='vi'` | clean | 12.3% | 52.6% | 10.5% | 35% | 113 |
+| | scan | 13.5% | 55.1% | 9.8% | 41% | 84 |
+| tesseract.js `vie` | clean | 14.0% | 21.8% | 13.4% | 61% | 1.8 |
+| | scan | 17.2% | 25.8% | 16.6% | 60% | 1.2 |
+| DeepDoc (RAGFlow) | — | not run | ≥ 68% (lower bound, inferred from the character set) | — | — | — |
 
-### Đọc kết quả
+### Reading the results
 
 **Paddle + VietOCR**
-- Dấu gần như đúng hết.
-- Đọc đủ bảng theo đúng hàng và giữ được tiêu đề lớn.
-- Lỗi còn lại chủ yếu là ký hiệu: `[..]` thành `1.1` hoặc `[-..1`, dấu `—` thành `?` vì không có trong bộ ký tự của VietOCR.
-- Phần lớn thời gian chạy là của bước tìm vùng chữ, khi đã phải tắt oneDNN (xem mục 3).
+- Diacritics are almost all correct.
+- Reads whole tables in the right row order and keeps large titles.
+- The remaining errors are mostly symbols: `[..]` becomes `1.1` or `[-..1`, and `—` becomes `?` because it is not in VietOCR's character set.
+- Most of the run time is the text detection step, with oneDNN disabled (see section 3).
 
 **PaddleOCR `lang='vi'`**
-- Với `lang='vi'`, PaddleOCR 3.8 **tự chọn model chung `PP-OCRv6_medium_rec`**. Model này **thiếu 44/59 chữ có dấu thanh tiếng Việt**, và thư viện không cảnh báo gì.
-- Kết quả là các chữ bị rơi: "Địa chỉ" ra "Đa chi", "Số điện thoại" ra "S din thoi".
+- With `lang='vi'`, PaddleOCR 3.8 **silently picks the generic `PP-OCRv6_medium_rec` model**. That model **lacks 44 of the 59 Vietnamese letters with tone marks**, and the library gives no warning.
+- As a result letters are dropped: "Địa chỉ" becomes "Đa chi", "Số điện thoại" becomes "S din thoi".
 
 **tesseract.js**
-- Đọc văn bản thường rất tốt, đúng gần hết dấu.
-- Nhưng **bỏ qua cả bảng có kẻ viền và tiêu đề cỡ chữ lớn** ("BẢNG BÁO GIÁ" bị mất), kể cả khi đổi chế độ phân trang (PSM 6).
-- Hay đọc `[` thành `|` hoặc `/`, và `]` thành `J`.
+- Reads plain text very well, with nearly all diacritics correct.
+- But it **skips both bordered tables and large-font titles** ("BẢNG BÁO GIÁ" is lost), even with a different page segmentation mode (PSM 6).
+- Often reads `[` as `|` or `/`, and `]` as `J`.
 
 **DeepDoc**
-- Bộ ký tự `ocr.res` có 6.622 ký tự, chỉ chứa 9/67 chữ có dấu tiếng Việt, và thiếu cả `ă â đ ê ô ơ ư`.
-- Trên các template seed, 68,2% số từ chứa ký tự mà model không thể trả về.
+- The `ocr.res` character set has 6,622 characters, contains only 9 of the 67 Vietnamese letters with diacritics, and lacks even `ă â đ ê ô ơ ư`.
+- On the seed templates, 68.2% of words contain a character the model cannot output.
 
-## 3. Tích hợp và độ ổn định
+## 3. Integration and stability
 
-| Tiêu chí | tesseract.js | Paddle + VietOCR (self-host) | Azure Doc Intelligence (Layout) | Google Cloud Vision | Claude vision (LLM) |
+| Criterion | tesseract.js | Paddle + VietOCR (self-hosted) | Azure Doc Intelligence (Layout) | Google Cloud Vision | Claude vision (LLM) |
 | --- | --- | --- | --- | --- | --- |
-| Tiếng Việt in | Có (`vie`) | Có (VietOCR); Paddle `vi` thiếu dấu | Có, Read và Layout v4.0/v3.1 (chính thức) | Có (`vi`, nhóm được ưu tiên đánh giá) | Có; chưa đo |
-| Bảng / bố cục | Mất bảng có viền | Có dòng/hàng; cấu trúc bảng phải tự dựng | Có: bảng (ô, gộp ô), vai trò đoạn (title, heading), xuất markdown + bảng HTML | Không có cấu trúc bảng | Tự sinh HTML có bảng |
-| Độ tin cậy từng từ (FR-08) | Có | Có | Có | Có | Không |
-| Cách tích hợp với NestJS | Gói npm, chạy ngay trong process (worker riêng) | Phải thêm service Python (FastAPI), deploy và giám sát riêng | REST/SDK JS, gọi HTTP | REST/SDK Node; PDF xử lý bất đồng bộ qua Cloud Storage | SDK `@anthropic-ai/sdk` |
-| Dung lượng / phụ thuộc | Model khoảng 10–20 MB | Khoảng 2 GB (paddle + torch + model) | Không | Không | Không |
-| Tốc độ | 1–2 giây/trang | 107–137 giây/trang (CPU, không oneDNN); cần GPU hoặc tối ưu | Chưa đo | Chưa đo | Chưa đo |
-| Chi phí | 0 | Hạ tầng (CPU/GPU) | Gói F0 miễn phí 500 trang/tháng, tối đa 2 trang/request, 4 MB/file; giá S0: **chưa lấy được** | 1.000 đơn vị đầu miễn phí/tháng; giá DOCUMENT_TEXT_DETECTION **chưa xác minh** | Ước tính khoảng $0,02/trang với Sonnet 5.5 (xem dưới) |
-| Dữ liệu ra ngoài | Không | Không | Có | Có (có endpoint EU/US) | Có |
-| Ổn định / bảo trì | Bảo trì đều; bản v6 đã sửa lỗi rò rỉ bộ nhớ lâu năm (PR #977); nên dùng lại worker | **Gặp 2 lỗi khi chạy thử:** (1) paddle 3.3.1 lỗi oneDNN trên Windows (`ConvertPirAttribute2RuntimeAttribute not support`), phải tắt mkldnn nên rất chậm; (2) VietOCR import `pkg_resources`, phải ghim `setuptools<81`. VietOCR (pbcquoc) không thấy hoạt động gần đây. | SLA của Azure; API có versioning | SLA của Google | Có thể diễn giải hoặc "sửa" chữ thay vì chép nguyên văn; cần admin rà soát |
+| Printed Vietnamese | Yes (`vie`) | Yes (VietOCR); Paddle `vi` lacks diacritics | Yes, Read and Layout v4.0/v3.1 (official) | Yes (`vi`, priority evaluation group) | Yes; not measured |
+| Tables / layout | Loses bordered tables | Lines/rows; table structure must be built by hand | Yes: tables (cells, merged cells), paragraph roles (title, heading), markdown + HTML table output | No table structure | Generates HTML with tables |
+| Per-word confidence (FR-08) | Yes | Yes | Yes | Yes | No |
+| NestJS integration | npm package, runs in process (separate worker) | Needs an extra Python service (FastAPI), deployed and monitored separately | REST/JS SDK over HTTP | REST/Node SDK; PDFs processed asynchronously via Cloud Storage | `@anthropic-ai/sdk` SDK |
+| Size / dependencies | Model about 10–20 MB | About 2 GB (paddle + torch + models) | None | None | None |
+| Speed | 1–2 seconds/page | 107–137 seconds/page (CPU, no oneDNN); needs a GPU or optimisation | Not measured | Not measured | Not measured |
+| Cost | 0 | Infrastructure (CPU/GPU) | F0 tier free for 500 pages/month, max 2 pages/request, 4 MB/file; S0 price: **not obtained** | First 1,000 units free per month; DOCUMENT_TEXT_DETECTION price **not verified** | Estimated about $0.02/page with Sonnet 5.5 (see below) |
+| Data leaves the premises | No | No | Yes | Yes (EU/US endpoints available) | Yes |
+| Stability / maintenance | Actively maintained; v6 fixed a long-standing memory leak (PR #977); reuse the worker | **Hit 2 errors in the trial:** (1) paddle 3.3.1 has a oneDNN bug on Windows (`ConvertPirAttribute2RuntimeAttribute not support`), so mkldnn had to be disabled, making it very slow; (2) VietOCR imports `pkg_resources`, so `setuptools<81` had to be pinned. VietOCR (pbcquoc) shows no recent activity. | Azure SLA; versioned API | Google SLA | May paraphrase or "correct" text instead of transcribing verbatim; needs admin review |
 
-**Ước tính chi phí Claude:** mỗi trang A4 khoảng 1,5–3k token ảnh đầu vào và khoảng 1,5k token HTML đầu ra. Với Claude Sonnet 5.5 ($2 / $10 cho mỗi 1 triệu token), một trang vào khoảng $0,02. Đây chỉ là ước tính, cần đo lại bằng `count_tokens` trên ảnh thật.
+**Claude cost estimate:** each A4 page is about 1.5–3k image input tokens and about 1.5k HTML output tokens. With Claude Sonnet 5.5 ($2 / $10 per million tokens), a page costs about $0.02. This is only an estimate; measure again with `count_tokens` on real images.
 
-## 4. Kết luận cho dự án
+## 4. Conclusions for the project
 
-1. Tách **engine OCR** khỏi phần **xử lý sau OCR** (nhận diện chỗ trống, tiêu đề, dựng HTML). Phần xử lý sau dùng chung cho mọi engine, nên có thể đổi engine mà không phải sửa luồng.
-2. Nếu được gửi bản scan ra ngoài (template trống thường không chứa dữ liệu cá nhân): chọn **Azure Document Intelligence – Layout**. Nó là engine duy nhất vừa hỗ trợ tiếng Việt chính thức, vừa trả về bảng, vai trò tiêu đề và độ tin cậy từng từ, khớp thẳng với FR-06, FR-08 và bước dựng HTML. Claude vision là phương án thay thế để so sánh.
-3. Nếu **không** được gửi ra ngoài: dùng service Python chạy Paddle (tìm vùng chữ) + VietOCR (đọc chữ). Chấp nhận phải có GPU hoặc tối ưu ONNX để đạt mục tiêu ≤ 10 giây/trang, và phải ghim phiên bản thư viện.
-4. **Không dùng** DeepDoc hay PaddleOCR `lang='vi'` cho phần đọc chữ. Không dùng tesseract.js làm engine chính vì mất bảng.
-5. **Trước khi chốt:** chạy lại `ocrbench/` trên 10–20 bản scan **thật** (có dòng chấm, dấu đỏ, ảnh chụp điện thoại) cho 2 engine cloud ứng viên.
+1. Separate the **OCR engine** from the **post-OCR processing** (blank detection, titles, HTML building). Post-processing is shared by every engine, so the engine can be swapped without changing the flow.
+2. If scans may be sent out (blank templates usually contain no personal data): choose **Azure Document Intelligence – Layout**. It is the only engine that both officially supports Vietnamese and returns tables, title roles and per-word confidence, matching FR-06, FR-08 and the HTML build step directly. Claude vision is the alternative to compare against.
+3. If scans may **not** be sent out: use a Python service running Paddle (detection) + VietOCR (recognition). Accept that it needs a GPU or ONNX optimisation to reach ≤ 10 seconds/page, and that library versions must be pinned.
+4. **Do not use** DeepDoc or PaddleOCR `lang='vi'` for recognition. Do not use tesseract.js as the main engine because it loses tables.
+5. **Before deciding:** rerun `ocrbench/` on 10–20 **real** scans (with dotted lines, red stamps, phone photos) for the 2 candidate cloud engines.
 
-## Nguồn
+## Sources
 
 - DeepDoc `ocr.res`: https://huggingface.co/InfiniFlow/deepdoc/tree/main
-- Azure DI, ngôn ngữ OCR: https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/language-support/ocr
+- Azure DI, OCR languages: https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/language-support/ocr
 - Azure DI Layout: https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/prebuilt/layout
-- Azure DI, giới hạn dịch vụ: https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/service-limits
-- Azure DI, giá: https://azure.microsoft.com/en-us/pricing/details/ai-document-intelligence/
-- Google Vision, ngôn ngữ: https://docs.cloud.google.com/vision/docs/languages
+- Azure DI, service limits: https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/service-limits
+- Azure DI, pricing: https://azure.microsoft.com/en-us/pricing/details/ai-document-intelligence/
+- Google Vision, languages: https://docs.cloud.google.com/vision/docs/languages
 - Google Vision, PDF/TIFF: https://docs.cloud.google.com/vision/docs/pdf
-- PP-OCRv5 đa ngôn ngữ: https://paddlepaddle.github.io/PaddleOCR/main/en/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.html
-- tesseract.js v6 (sửa lỗi rò rỉ bộ nhớ): https://newreleases.io/project/npm/tesseract.js/release/6.0.0
-- Survey nhận dạng văn bản tiếng Việt: https://arxiv.org/html/2506.05061v1
-- VieSVTR (baseline VietOCR trên ảnh cảnh/hoá đơn): https://huggingface.co/ngocthua830/viesvtr
+- PP-OCRv5 multilingual: https://paddlepaddle.github.io/PaddleOCR/main/en/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.html
+- tesseract.js v6 (memory leak fix): https://newreleases.io/project/npm/tesseract.js/release/6.0.0
+- Survey of Vietnamese text recognition: https://arxiv.org/html/2506.05061v1
+- VieSVTR (VietOCR baseline on scene/receipt images): https://huggingface.co/ngocthua830/viesvtr
 
-## 5. Bổ sung 2026-12-03: đo Azure Document Intelligence (Layout, gói F0)
+## 5. Addendum 2026-12-03: measuring Azure Document Intelligence (Layout, F0 tier)
 
-Chạy trên cùng 14 ảnh của mục 1, qua `AzureLayoutOcrEngine` của dự án.
+Run on the same 14 images as section 1, through the project's `AzureLayoutOcrEngine`.
 
-| Engine | Bộ ảnh | CER (score.py) | WER (score.py) | CER đã chuẩn hoá | WER đã chuẩn hoá | Giây/trang |
+| Engine | Image set | CER (score.py) | WER (score.py) | Normalised CER | Normalised WER | Seconds/page |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| **Azure Layout** | clean | 3,4% | 15,5% | **0,4%** | **2,0%** | 4–5 |
-| | scan | 3,3% | 15,5% | **0,3%** | **1,5%** | 4–5 |
-| Paddle + VietOCR | scan | 4,2% | 10,9% | 4,2% | 14,9% | 107 |
-| tesseract.js | scan | 17,2% | 25,8% | 16,8% | 25,0% | 1,2 |
+| **Azure Layout** | clean | 3.4% | 15.5% | **0.4%** | **2.0%** | 4–5 |
+| | scan | 3.3% | 15.5% | **0.3%** | **1.5%** | 4–5 |
+| Paddle + VietOCR | scan | 4.2% | 10.9% | 4.2% | 14.9% | 107 |
+| tesseract.js | scan | 17.2% | 25.8% | 16.8% | 25.0% | 1.2 |
 
-**Vì sao chuẩn hoá:** cột WER của `score.py` phạt Azure vì những thứ có trên ảnh nhưng không có trong văn bản gốc lấy từ mammoth:
-- Ký hiệu gạch đầu dòng `·` và số thứ tự tự động `1.`, `2.` của Word.
-- Dấu cách bên trong `[ .. ]`.
-- Các từ bị mammoth nối liền qua đoạn, như `NAMĐộc`.
+**Why normalise:** `score.py`'s WER penalises Azure for things that are on the image but not in the mammoth ground truth:
+- Word's bullet symbols `·` and automatic numbering `1.`, `2.`.
+- Spaces inside `[ .. ]`.
+- Words that mammoth joins across paragraphs, such as `NAMĐộc`.
 
-Cột "đã chuẩn hoá" (`score_fair`) bỏ các khác biệt này, áp dụng giống nhau cho mọi engine.
+The "normalised" columns (`score_fair`) remove these differences, applied equally to every engine.
 
-**Kết quả:**
-- **Không có lỗi dấu nào.** CER không dấu bằng đúng CER.
-- Lỗi OCR thật duy nhất là **5 checkbox ma** (`☐`, `☑`) mọc cạnh các chỗ trống `[....]`.
-- Sau bước xử lý sau OCR, **138/138 chỗ trống** được giữ lại; trong văn bản thô của Azure chỉ còn 69%. Lưu ý chỉ số này đếm theo số lượng, không đối chiếu từng vị trí.
-- **Gói F0 giới hạn tần suất:** sau 4 tài liệu gửi liên tiếp, Azure trả 429 "retry after 17 seconds". Engine đã được sửa để tự chờ theo `Retry-After` và thử lại tối đa 3 lần.
+**Results:**
+- **No diacritic errors at all.** CER without diacritics equals CER exactly.
+- The only real OCR errors are **5 phantom checkboxes** (`☐`, `☑`) appearing next to `[....]` blanks.
+- After post-processing, **138/138 blanks** are kept; Azure's raw text keeps only 69%. Note that this counts blanks, it does not match them position by position.
+- **The F0 tier is rate limited:** after 4 documents in a row, Azure returns 429 "retry after 17 seconds". The engine now waits per `Retry-After` and retries up to 3 times.
 
-**Hạn chế:** các ảnh vẫn là ảnh render từ file Word rồi làm nhiễu. Chưa thử với giấy scan thật, ảnh chụp điện thoại, dấu đỏ, chữ ký, hay dòng chấm `......` (các template seed chỉ có chỗ trống dạng `[..]`).
+**Limitations:** the images are still Word renders with added noise. Not yet tried with real scanned paper, phone photos, red stamps, signatures or dotted `......` lines (the seed templates only have `[..]` blanks).
 
-## 6. Bổ sung 2026-12-03: tiêu đề bị Azure gộp vào bảng (quyết định: không tự sửa)
+## 6. Addendum 2026-12-03: titles merged into tables by Azure (decision: no automatic fix)
 
-Khi đối chiếu một CV 2 trang (PDF gốc và bản scan giả lập của nó), tiêu đề "WORK EXPERIENCE" nằm ngay dưới bảng kỹ năng bị Azure gộp thành **hàng cuối của bảng**: ô đầu có chữ, ô còn lại rỗng.
+Comparing a 2-page CV (the original PDF and its simulated scan), the heading "WORK EXPERIENCE" directly below the skills table was merged by Azure into the **last row of the table**: the first cell has the text, the other cells are empty.
 
-Đã kiểm tra trên kết quả thô của Azure (cả 2 bản cho kết quả giống nhau) xem có tín hiệu nào phân biệt được hàng này với một hàng hợp lệ như `TỔNG CỘNG | (trống)` không:
-- **`role`:** paragraph trong ô không có nhãn. Azure chỉ gắn `sectionHeading` cho paragraph nằm ngoài bảng.
-- **`cell.kind`:** không có (ô thường).
-- **`sections`:** paragraph này chỉ nằm trong bảng, không thuộc section nào.
-- **Khoảng cách giữa các hàng:** hàng cuối không cách xa hơn các hàng khác.
+Azure's raw output (identical for both versions) was checked for any signal distinguishing this row from a valid row like `TỔNG CỘNG | (empty)` (TOTAL):
+- **`role`:** the paragraph inside the cell has no label. Azure only tags `sectionHeading` on paragraphs outside tables.
+- **`cell.kind`:** absent (regular cell).
+- **`sections`:** the paragraph is only inside the table, not in any section.
+- **Row spacing:** the last row is no farther apart than the other rows.
 
-**Quyết định:** không tự tách. Mọi quy tắc còn lại đều phải đoán theo nội dung chữ (IN HOA, các ô khác rỗng), nên có nguy cơ kéo nhầm hàng tổng cộng ra khỏi bảng báo giá. Đây chính là loại biểu mẫu mà tính năng nhắm tới. Admin tự sửa khi rà soát. Nên xem lại khi có bản scan thật cho thấy lỗi này xảy ra thường xuyên.
+**Decision:** do not split it automatically. Every remaining rule would have to guess from the text (UPPER CASE, other cells empty), which risks pulling the total row out of a price quotation table. That is exactly the kind of form this feature targets. The admin fixes it during review. Revisit if real scans show this happens often.
