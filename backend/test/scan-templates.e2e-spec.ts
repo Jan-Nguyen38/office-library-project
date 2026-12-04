@@ -102,6 +102,7 @@ describe('Templates from scans (e2e)', () => {
     expect(draft.result.html).toContain('Họ và tên: [Họ và tên]');
     expect(draft.result.suggestedBlanks).toEqual(['Họ và tên']);
     expect(draft.result.lowConfidenceWords).toEqual(['tến']);
+    expect(draft.result.droppedText).toEqual([]); // no geometry from this engine: nothing filtered
 
     const source = await as(admin, request(server).get(`/templates/scan/${id}/source`)).expect(200);
     expect(source.headers['content-type']).toBe('image/png');
@@ -127,6 +128,36 @@ describe('Templates from scans (e2e)', () => {
     expect(content.body.data.html).toContain('[Họ và tên]');
     expect(content.body.data.html).not.toContain('script');
     await as(admin, request(server).get(`/templates/scan/${id}`)).expect(404);
+  });
+
+  it('leaves stamp text out of the draft and lists it in droppedText (FR-L4)', async () => {
+    const line = (text: string, x0: number, x1: number, y0: number, height = 0.02, angle = 0) =>
+      ({ text, box: { x0, y0, x1, y1: y0 + height, angle }, height });
+    const block = (lines: ReturnType<typeof line>[]) => ({
+      kind: 'paragraph' as const,
+      text: lines.map((l) => l.text).join(' '),
+      align: 'left' as const,
+      box: { x0: Math.min(...lines.map((l) => l.box.x0)), y0: lines[0].box.y0, x1: Math.max(...lines.map((l) => l.box.x1)), y1: lines[lines.length - 1].box.y1, angle: 0 },
+      lines,
+    });
+    ocr.next = async () => [{
+      index: 1,
+      words: [],
+      blocks: [
+        block([line('Nhà trường đề nghị Cơ quan Quân sự địa phương', 0.1, 0.9, 0.3)]),
+        block([line('xét tạm hoãn nghĩa vụ quân sự theo quy định.', 0.1, 0.9, 0.34)]),
+        block([line('Thời gian đào tạo: 04 năm.', 0.1, 0.5, 0.38)]),
+        // Round stamp over the signature: its edge text is vertical
+        block([line('BỘ', 0.55, 0.57, 0.6, 0.014, -90), line('TS. Phan Quốc Việt', 0.6, 0.85, 0.62)]),
+      ],
+    }];
+    const id = (await upload(PNG, 'stamp.png').expect(201)).body.data.draftId;
+    const draft = await waitForDraft(id);
+    expect(draft.status).toBe('ready');
+    expect(draft.result.droppedText).toEqual(['BỘ']);
+    expect(draft.result.html).toContain('TS. Phan Quốc Việt');
+    expect(draft.result.html).not.toContain('BỘ');
+    await as(admin, request(server).delete(`/templates/scan/${id}`)).expect(200);
   });
 
   it('cancels a draft while OCR is still running (FR-13)', async () => {
