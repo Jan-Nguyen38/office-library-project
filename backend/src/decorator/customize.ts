@@ -1,5 +1,6 @@
 import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common';
-import type { Role } from '../modules/users/schemas/user.schema';
+import type { Request } from 'express';
+import type { AuthUser, Role } from '../modules/users/schemas/user.schema';
 
 export const RESPONSE_MESSAGE = 'response_message';
 export const ResponseMessage = (message: string) => SetMetadata(RESPONSE_MESSAGE, message);
@@ -12,6 +13,6 @@ export const ROLES_KEY = 'roles';
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
 
 // The user JwtStrategy loaded for this request
-export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
-  return ctx.switchToHttp().getRequest().user;
+export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext): AuthUser | undefined => {
+  return ctx.switchToHttp().getRequest<Request>().user;
 });

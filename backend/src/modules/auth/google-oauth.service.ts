@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CodeChallengeMethod, OAuth2Client } from 'google-auth-library';
 import { parseList } from '../../config/env.validation';
-import { CONSUMER_GOOGLE_DOMAINS } from './email-domain';
+import { CONSUMER_GOOGLE_DOMAINS } from './policies/email-domain';
 
 export interface GoogleIdentity {
   sub: string;
