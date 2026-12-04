@@ -35,12 +35,20 @@ When asked to clean up a module:
 - **Step 3 (Incremental refactor):** change one layer at a time in this order: `Schema/DTO -> Repository -> Service -> Controller`. After each step, run `npm run build` (or `tsc --noEmit`) and the tests to make sure no types break.
 
 # PROJECT NOTES
-- `npm run build` uses SWC (`nest-cli.json` → `builder: "swc"`), so it **does not type-check**. Always run `npx tsc --noEmit` to check types, then `npm test` (unit/integration), plus `npm run test:e2e` when touching the auth flow.
+- Type check: `npm run typecheck` (`tsc --noEmit`). `npm run build` (SWC) also type-checks thanks to `"typeCheck": true` in `nest-cli.json`, and fails on type errors. Then run `npm test` (unit/integration), plus `npm run test:e2e` when touching the auth flow.
 - MongoDB may be standalone (dev/test use `MongoMemoryServer`), so **do not use multi-document transactions**. To serialise work, use atomic updates or a lease lock (see `LockRepository` in `modules/users`).
-- Shared in `src/common/`: `BaseRepository<T>` + `LeanDocument<T>`, `ParseObjectIdPipe` (custom message via the constructor, default `'Invalid ID'`), `toObjectId` / `isDuplicateKeyError`.
+- Shared in `src/common/`: `BaseRepository<T>` + `LeanDocument<T>`, `ParseObjectIdPipe` (custom message via the constructor, default `'Invalid ID'`), `toObjectId` / `isDuplicateKeyError`, `@Public` / `@ResponseMessage` (`decorators/`), `OriginGuard` (`guards/`), `TransformInterceptor` (`interceptors/`), `FixedWindow` (`rate-limit/`), `sanitizeContent` / `sniffFile` / `removeAccents` (`utils/`).
+- **`src/common/` is a leaf layer: it imports nothing from `src/modules/`** (not even `import type`). Anything that needs a module's types belongs to that module: `@Roles`, `@CurrentUser`, `JwtAuthGuard` and `RolesGuard` live in `modules/auth/` (`decorators/`, `guards/`). The one exception is `src/types/express.d.ts` (declares `req.user`), which may reference `AuthUser`.
+- `src/core/` now only holds app bootstrap (`configure-app.ts`); `src/config/` holds env validation and `dns.ts`. `src/observe.ts` creates the `ObserveInstrument`; the APM agent is not enabled yet (see TECH_DEBT).
+- `DNS_SERVERS` (optional): resolver for the SRV lookup of `mongodb+srv://`, applied in `main.ts` before the app is created. Empty = `1.1.1.1` (old behaviour), `system` = the OS DNS, or a list of IPs.
 - Reference module already refactored to this architecture: `src/modules/users` (repositories/, users.constants.ts, users.mapper.ts). Its integration tests are set up with `test/helpers/users-testing-module.ts`.
 - Mongoose 9: use `returnDocument: 'after'` instead of the deprecated `new: true` option.
 - Module dependency direction: only `auth → users`, **never** `users → auth` (for example `REFRESH_TTL_MS` lives in `users.constants.ts` and `auth.constants.ts` re-exports it).
+
+# API CONTRACT: RESPONSE FORMAT (keep as is)
+- **Success:** `TransformInterceptor` wraps every result as `{ "statusCode": <HTTP status>, "message": <@ResponseMessage or "">, "data": <handler result> }`. Routes that use `@Res()` without passthrough (auth redirects, file downloads) send their own response and are not wrapped.
+- **Errors:** **not** wrapped; Nest's default format is kept: `{ "statusCode": 4xx/5xx, "message": string | string[], "error": "Bad Request" | ... }` (validation errors return `message` as an array).
+- The frontend relies on both formats. Do not add a global exception filter or change either format unless asked.
 
 # APPROVED EXCEPTIONS
 - **The query of `GET /auth/google/callback` does not use a DTO.** Google sends extra parameters that vary (`scope`, `authuser`, `hd`, `prompt`, `iss`…), and the global `ValidationPipe` with `forbidNonWhitelisted` would reject them and break sign-in. Instead, use the typed parser `parseCallback()` in `modules/auth/utils/oauth-tx.ts` (unit tested). Any other route that receives third-party parameters should do the same.

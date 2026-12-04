@@ -13,6 +13,7 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 |---|---|---|---|
 | `users` | ✅ Đã xong | 2026-12-04 | Xem chi tiết bên dưới |
 | `auth` | ✅ Đã xong | 2026-12-04 | Xem chi tiết bên dưới |
+| Lớp `common` (hạ tầng dùng chung) | ✅ Đã xong | 2026-12-04 | Xem chi tiết bên dưới |
 | `documents` | ⏳ Chưa bắt đầu | | |
 | `templates` (gồm `scan/`) | ⏳ Chưa bắt đầu | | |
 
@@ -58,15 +59,28 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 - B6: cookie chỉ có `Secure` khi `NODE_ENV=production`. Nên kiểm tra biến này trong quy trình deploy, hoặc thêm biến `COOKIE_SECURE` tường minh.
 - B7: rate limit trong bộ nhớ từng process; khi chạy nhiều instance cần chuyển sang kho chung (ví dụ Redis).
 
-## Nợ kỹ thuật khác (phát hiện khi refactor `users` và `auth`)
+## ✅ Lớp `common` (xong ngày 2026-12-04)
+
+**Đã làm**
+- Gom hạ tầng dùng chung vào `src/common/`: `decorators/` (`@Public`, `@ResponseMessage`), `guards/origin.guard.ts`, `interceptors/transform.interceptor.ts`, `rate-limit/fixed-window.ts`, `utils/` (`sanitize-html.ts`, `file-type.ts`, `text.ts`). Xoá hẳn `src/decorator/` và `src/helpers/`, sửa thẳng 19 dòng import (không để re-export).
+- `@Roles`, `@CurrentUser` chuyển vào `modules/auth/decorators/`; `common/` là lớp lá, không import từ `modules/`.
+- `TransformInterceptor`: bỏ `data: any` và generic `T` thừa (kiểu `ApiResponse<T>`), format response giữ nguyên.
+- `app.module.ts`: dọn import, `APP_GUARD`/`APP_INTERCEPTOR` lấy từ `@nestjs/core`, bỏ `dns.setServers` ở cấp module. `createObserveModule()` tách sang `src/observe.ts`.
+- `dns.setServers` chuyển sang `main.ts`, đọc `DNS_SERVERS` (mặc định `1.1.1.1` như cũ, `system` để dùng DNS hệ điều hành). Thêm `PORT`, `TRUST_PROXY`, `DNS_SERVERS` (đều tuỳ chọn) vào bước validate env.
+- `nest-cli.json`: `"typeCheck": true`, nên `npm run build` fail khi có lỗi type; thêm script `npm run typecheck`.
+- Unit test chạy trong cùng môi trường Jest với e2e (`test/helpers/node-environment.cjs`) để test được sanitize-html thật.
+- Test mới: `sanitize-html`, `text` (`removeAccents`), `transform.interceptor`, `origin.guard`, các decorator, `config/dns`.
+
+**Việc còn lại / theo dõi thêm**
+- Sanitizer giữ nguyên `target`/`rel` của thẻ `<a>` như người dùng gửi, không ép `rel="noopener noreferrer"` (đã ghi lại bằng test). Trình duyệt hiện đại tự hiểu `noopener` với `target="_blank"`; nếu cần hỗ trợ trình duyệt cũ thì thêm `transformTags`.
+- `@nestjs/observe`: chỉ `ObserveInstrument` được nối vào `main.ts`; `ObserveModule.forRoot()` chưa có trong `imports` nên agent APM không ghi và không gửi telemetry. Bật nó là quyết định gửi dữ liệu ra dịch vụ ngoài (cần `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET`, nên kèm `enabled` theo môi trường).
+- `PORT` vẫn đọc qua `process.env` trong `main.ts` (trước khi có `ConfigService`), nhưng giờ đã được validate.
+
+## Nợ kỹ thuật khác (phát hiện khi refactor `users`, `auth` và `common`)
 
 | Vị trí | Vấn đề | Mức độ |
 |---|---|---|
-| `nest-cli.json` | `npm run build` (SWC) không kiểm tra type, nên lỗi type chỉ lộ ra khi chạy `npx tsc --noEmit`. Nên thêm script `typecheck` và chạy trong CI | Trung bình |
+| CI | Chưa có pipeline chạy `npm run typecheck`, `npm test`, `npm run test:e2e` cho mỗi PR | Trung bình |
 | `src/modules/templates/templates.service.ts:65,71` | oxlint `no-misused-spread`: spread instance của class | Thấp |
 | `src/modules/documents/documents.service.ts:62` | oxlint `no-misused-spread` | Thấp |
 | `src/modules/templates/templates.service.ts:195` | Tham số `updateTemplateDto` không được dùng | Thấp |
-| `src/core/transform.interceptor.ts:12` | Generic `T` không được dùng | Thấp |
-| `src/decorator/customize.ts` | Decorator dùng chung (`@Public`, `@Roles`, `@CurrentUser`…) nằm ngoài `src/common/decorators/` như CLAUDE.md quy định. Dọn ở đợt chuẩn hóa `common` (giữ re-export ở đường dẫn cũ vì `documents`, `templates`, `auth` đang import) | Thấp |
-| `src/core/origin.guard.ts`, `src/modules/auth/guards/` | Guard global (`OriginGuard`, `JwtAuthGuard`, `RolesGuard`) đăng ký trong `AppModule` nhưng nằm rải rác; cân nhắc gom về `src/common/guards/` cùng đợt trên | Thấp |
-| `src/app.module.ts:19` | `dns.setServers(["1.1.1.1"])` đổi DNS của cả process khi import module, ngầm định và khó test | Thấp |

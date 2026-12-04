@@ -13,6 +13,7 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 |---|---|---|---|
 | `users` | ✅ Done | 2026-12-04 | See details below |
 | `auth` | ✅ Done | 2026-12-04 | See details below |
+| `common` layer (shared infrastructure) | ✅ Done | 2026-12-04 | See details below |
 | `documents` | ⏳ Not started | | |
 | `templates` (including `scan/`) | ⏳ Not started | | |
 
@@ -58,15 +59,28 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 - B6: cookies only get `Secure` when `NODE_ENV=production`. Check this variable in the deploy process, or add an explicit `COOKIE_SECURE` variable.
 - B7: rate limits are in per-process memory; with several instances they need a shared store (for example Redis).
 
-## Other tech debt (found while refactoring `users` and `auth`)
+## ✅ `common` layer (done 2026-12-04)
+
+**Done**
+- Gathered shared infrastructure into `src/common/`: `decorators/` (`@Public`, `@ResponseMessage`), `guards/origin.guard.ts`, `interceptors/transform.interceptor.ts`, `rate-limit/fixed-window.ts`, `utils/` (`sanitize-html.ts`, `file-type.ts`, `text.ts`). Deleted `src/decorator/` and `src/helpers/` outright and fixed the 19 import lines directly (no re-exports left behind).
+- `@Roles` and `@CurrentUser` moved to `modules/auth/decorators/`; `common/` is a leaf layer and imports nothing from `modules/`.
+- `TransformInterceptor`: removed `data: any` and the redundant generic `T` (type `ApiResponse<T>`); the response format is unchanged.
+- `app.module.ts`: cleaned up imports, `APP_GUARD`/`APP_INTERCEPTOR` come from `@nestjs/core`, removed the module-level `dns.setServers`. `createObserveModule()` moved to `src/observe.ts`.
+- `dns.setServers` moved to `main.ts` and reads `DNS_SERVERS` (default `1.1.1.1` as before, `system` for the OS DNS). Added `PORT`, `TRUST_PROXY` and `DNS_SERVERS` (all optional) to env validation.
+- `nest-cli.json`: `"typeCheck": true`, so `npm run build` fails on type errors; added an `npm run typecheck` script.
+- Unit tests run in the same Jest environment as e2e (`test/helpers/node-environment.cjs`) so the real sanitize-html can be tested.
+- New tests: `sanitize-html`, `text` (`removeAccents`), `transform.interceptor`, `origin.guard`, the decorators, `config/dns`.
+
+**Remaining / to watch**
+- The sanitizer keeps `target`/`rel` on `<a>` as the user sent them and does not force `rel="noopener noreferrer"` (recorded in a test). Modern browsers imply `noopener` for `target="_blank"`; add `transformTags` if older browsers must be supported.
+- `@nestjs/observe`: only `ObserveInstrument` is wired into `main.ts`; `ObserveModule.forRoot()` is not in `imports`, so the APM agent neither records nor sends telemetry. Turning it on is a decision to send data to an external service (needs `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET`, ideally with `enabled` per environment).
+- `PORT` is still read through `process.env` in `main.ts` (before `ConfigService` exists), but it is now validated.
+
+## Other tech debt (found while refactoring `users`, `auth` and `common`)
 
 | Location | Problem | Severity |
 |---|---|---|
-| `nest-cli.json` | `npm run build` (SWC) does not type-check, so type errors only show up with `npx tsc --noEmit`. Add a `typecheck` script and run it in CI | Medium |
+| CI | No pipeline runs `npm run typecheck`, `npm test` and `npm run test:e2e` on each PR | Medium |
 | `src/modules/templates/templates.service.ts:65,71` | oxlint `no-misused-spread`: spreading a class instance | Low |
 | `src/modules/documents/documents.service.ts:62` | oxlint `no-misused-spread` | Low |
 | `src/modules/templates/templates.service.ts:195` | Parameter `updateTemplateDto` is unused | Low |
-| `src/core/transform.interceptor.ts:12` | Generic `T` is unused | Low |
-| `src/decorator/customize.ts` | Shared decorators (`@Public`, `@Roles`, `@CurrentUser`…) live outside `src/common/decorators/`, which CLAUDE.md requires. Clean up in the `common` standardisation pass (keep re-exports at the old path since `documents`, `templates` and `auth` import it) | Low |
-| `src/core/origin.guard.ts`, `src/modules/auth/guards/` | Global guards (`OriginGuard`, `JwtAuthGuard`, `RolesGuard`) are registered in `AppModule` but scattered; consider moving them to `src/common/guards/` in the same pass | Low |
-| `src/app.module.ts:19` | `dns.setServers(["1.1.1.1"])` changes DNS for the whole process on module import, implicitly and hard to test | Low |

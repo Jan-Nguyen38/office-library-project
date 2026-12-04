@@ -35,12 +35,20 @@ Khi được yêu cầu dọn dẹp một module:
 - **Bước 3 (Incremental Refactor):** Sửa từng lớp theo thứ tự: `Schema/DTO -> Repository -> Service -> Controller`. Sau mỗi bước, chạy `npm run build` (hoặc `tsc --noEmit`) và chạy test để đảm bảo không gãy type.
 
 # PROJECT NOTES
-- `npm run build` dùng SWC (`nest-cli.json` → `builder: "swc"`) nên **không kiểm tra type**. Luôn chạy `npx tsc --noEmit` để check type, sau đó `npm test` (unit/integration) và `npm run test:e2e` khi đụng tới luồng auth.
+- Kiểm tra type: `npm run typecheck` (`tsc --noEmit`). `npm run build` (SWC) cũng type-check nhờ `"typeCheck": true` trong `nest-cli.json` và fail khi có lỗi type. Sau đó chạy `npm test` (unit/integration) và `npm run test:e2e` khi đụng tới luồng auth.
 - MongoDB có thể là standalone (dev/test dùng `MongoMemoryServer`), nên **không dùng multi-document transaction**. Cần serialise thì dùng atomic update hoặc lease lock (xem `LockRepository` trong `modules/users`).
-- Dùng chung trong `src/common/`: `BaseRepository<T>` + `LeanDocument<T>`, `ParseObjectIdPipe` (message tuỳ chỉnh qua constructor, mặc định `'Invalid ID'`), `toObjectId` / `isDuplicateKeyError`.
+- Dùng chung trong `src/common/`: `BaseRepository<T>` + `LeanDocument<T>`, `ParseObjectIdPipe` (message tuỳ chỉnh qua constructor, mặc định `'Invalid ID'`), `toObjectId` / `isDuplicateKeyError`, `@Public` / `@ResponseMessage` (`decorators/`), `OriginGuard` (`guards/`), `TransformInterceptor` (`interceptors/`), `FixedWindow` (`rate-limit/`), `sanitizeContent` / `sniffFile` / `removeAccents` (`utils/`).
+- **`src/common/` là lớp lá: không import gì từ `src/modules/`** (kể cả `import type`). Thứ gì cần kiểu của một module thì thuộc về module đó: `@Roles`, `@CurrentUser`, `JwtAuthGuard`, `RolesGuard` nằm trong `modules/auth/` (`decorators/`, `guards/`). Riêng `src/types/express.d.ts` (khai báo `req.user`) được phép tham chiếu `AuthUser`.
+- `src/core/` chỉ còn phần khởi động app (`configure-app.ts`), `src/config/` giữ validate env và `dns.ts`. `src/observe.ts` tạo `ObserveInstrument`; agent APM chưa bật (xem TECH_DEBT).
+- `DNS_SERVERS` (tuỳ chọn): resolver cho lookup SRV của `mongodb+srv://`, áp dụng trong `main.ts` trước khi tạo app. Bỏ trống = `1.1.1.1` (hành vi cũ), `system` = DNS hệ điều hành, hoặc danh sách IP.
 - Module mẫu đã refactor theo kiến trúc này: `src/modules/users` (repositories/, users.constants.ts, users.mapper.ts). Test integration của module dựng bằng `test/helpers/users-testing-module.ts`.
 - Mongoose 9: dùng `returnDocument: 'after'` thay cho option `new: true` (đã deprecated).
 - Hướng phụ thuộc giữa module: chỉ `auth → users`, **không bao giờ** `users → auth` (ví dụ `REFRESH_TTL_MS` nằm ở `users.constants.ts`, `auth.constants.ts` re-export lại).
+
+# API CONTRACT: FORMAT RESPONSE (giữ nguyên)
+- **Thành công:** `TransformInterceptor` bọc mọi kết quả trả về thành `{ "statusCode": <HTTP status>, "message": <@ResponseMessage hoặc "">, "data": <kết quả handler> }`. Route dùng `@Res()` không passthrough (redirect của auth, tải file) tự gửi response, nên không bị bọc.
+- **Lỗi:** **không** bọc, giữ format mặc định của Nest: `{ "statusCode": 4xx/5xx, "message": string | string[], "error": "Bad Request" | ... }` (lỗi validation trả `message` là mảng).
+- Frontend dựa vào cả hai format. Không thêm exception filter global hay đổi format khi chưa được yêu cầu.
 
 # NGOẠI LỆ ĐÃ DUYỆT
 - **Query của `GET /auth/google/callback` không dùng DTO.** Google gửi thêm tham số không cố định (`scope`, `authuser`, `hd`, `prompt`, `iss`…), mà `ValidationPipe` global bật `forbidNonWhitelisted` sẽ từ chối chúng và làm hỏng đăng nhập. Thay vào đó dùng hàm parse có kiểu `parseCallback()` trong `modules/auth/utils/oauth-tx.ts` (có unit test). Route nào khác nhận tham số từ bên thứ ba cũng làm theo cách này.
