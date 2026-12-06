@@ -376,6 +376,64 @@
     },
     "cer": 0.0012
   },
+  "quy-che-noi-bo-scan": {
+    "tally": {
+      "presence": {
+        "hit": 15,
+        "total": 18
+      },
+      "align": {
+        "hit": 15,
+        "total": 18
+      },
+      "lines": {
+        "hit": 12,
+        "total": 18
+      },
+      "size": {
+        "hit": 13,
+        "total": 18
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0
+  },
+  "thong-bao-co-chu-scan": {
+    "tally": {
+      "presence": {
+        "hit": 14,
+        "total": 17
+      },
+      "align": {
+        "hit": 14,
+        "total": 17
+      },
+      "lines": {
+        "hit": 13,
+        "total": 17
+      },
+      "size": {
+        "hit": 11,
+        "total": 17
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0.0009
+  },
   "thu-moi-su-kien-clean": {
     "tally": {
       "presence": {

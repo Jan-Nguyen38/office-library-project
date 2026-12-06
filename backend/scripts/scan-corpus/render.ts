@@ -1,6 +1,7 @@
 // Renders the seed templates into scan-like test inputs (spec .scratch/scan-layout-fidelity §4.1).
-//   npx ts-node --transpile-only scripts/scan-corpus/render.ts
-// For each backend/public/templates/<id>.docx it writes to storage/scan-corpus/ (git-ignored):
+//   npx ts-node --transpile-only scripts/scan-corpus/render.ts [id ...]
+// For each backend/public/templates/<id>.docx, and each synthetic scripts/scan-corpus/sources/<id>.html (samples
+// that the seed templates do not cover, such as a size hierarchy for FR-L5), it writes to storage/scan-corpus/ (git-ignored):
 //   pages/<id>.clean.p<N>.png   A4 page at 240 DPI, laid out with the editor's .paper styles
 //   pages/<id>.scan.p<N>.jpg    the same page degraded like an office scan (ocrbench/degrade.py)
 //   inputs/<id>-clean.pdf, inputs/<id>-scan.pdf   image-only PDFs, the files sent to OCR
@@ -11,6 +12,7 @@ import { docxToHtml } from '../../src/modules/templates/docx-to-html';
 import { Cdp } from './cdp';
 
 const TEMPLATES = join(process.cwd(), 'public', 'templates');
+const SOURCES = join(process.cwd(), 'scripts', 'scan-corpus', 'sources');
 const OUT = join(process.cwd(), 'storage', 'scan-corpus');
 const SCALE = 2.5; // 96 CSS px/in x 2.5 = 240 DPI
 const CLEAN_DPI = 96 * SCALE;
@@ -97,9 +99,7 @@ async function imagePdf(images: Buffer[], kind: 'png' | 'jpg', dpi: number): Pro
 // Small string hash so each page gets its own reproducible noise and rotation
 const seedOf = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 42);
 
-async function renderTemplate(cdp: Cdp, session: string, file: string) {
-  const id = basename(file, '.docx');
-  const body = await docxToHtml(await readFile(join(TEMPLATES, file)));
+async function renderTemplate(cdp: Cdp, session: string, id: string, body: string) {
   const html = `<!doctype html><meta charset="utf-8"><style>${PAGE_CSS}</style><script>${PAGE_SCRIPT}</script><div id="pages"></div><div id="src">${body}</div>`;
   const { frameTree } = await cdp.send<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree', {}, session);
   await cdp.send('Page.setDocumentContent', { frameId: frameTree.frame.id, html }, session);
@@ -127,13 +127,17 @@ async function renderTemplate(cdp: Cdp, session: string, file: string) {
 async function main() {
   await mkdir(join(OUT, 'pages'), { recursive: true });
   await mkdir(join(OUT, 'inputs'), { recursive: true });
-  const files = (await readdir(TEMPLATES)).filter((f) => SEED_TEMPLATE.test(f)).sort();
+  const only = new Set(process.argv.slice(2));
+  const wanted = (id: string) => !only.size || only.has(id);
+  const templates = (await readdir(TEMPLATES)).filter((f) => SEED_TEMPLATE.test(f) && wanted(basename(f, '.docx'))).sort();
+  const sources = (await readdir(SOURCES)).filter((f) => f.endsWith('.html') && wanted(basename(f, '.html'))).sort();
   const cdp = await Cdp.launch();
   try {
     const session = await cdp.newPage();
     await cdp.send('Page.enable', {}, session);
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 794, height: 1123, deviceScaleFactor: SCALE, mobile: false }, session);
-    for (const file of files) await renderTemplate(cdp, session, file);
+    for (const f of templates) await renderTemplate(cdp, session, basename(f, '.docx'), await docxToHtml(await readFile(join(TEMPLATES, f))));
+    for (const f of sources) await renderTemplate(cdp, session, basename(f, '.html'), await readFile(join(SOURCES, f), 'utf8'));
   } finally {
     await cdp.close();
   }
