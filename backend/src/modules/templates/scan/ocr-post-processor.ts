@@ -1,6 +1,7 @@
 import { alignOf, contentRange, dropStampLines, keptLines, lineMajorityAlign, Range, splitMerged } from './layout-rules';
 import { Item, LayoutTable, Piece, withLayoutTables } from './layout-table';
 import { BlockAlign, OcrBlock, OcrPage, OcrTableBlock } from './ocr.types';
+import { pageSizeClasses, SizeOf } from './size-class';
 import { withCentredHeader, withSignatureTable } from './vn-admin-layout';
 import { isMotto, isNationalName } from './vn-admin';
 
@@ -135,6 +136,8 @@ interface Context {
   inCell?: boolean;
   // Alignment imposed by a Decree 30 pattern (FR-L3), over anything measured
   align?: BlockAlign;
+  // FR-L5: size class of a block against the page's text of the same case (null: cannot tell)
+  sizeOf?: SizeOf;
 }
 
 function tableHtml(block: OcrTableBlock, namer: BlankNamer): string {
@@ -165,8 +168,16 @@ function blockHtml(block: OcrBlock, ctx: Context, namer: BlankNamer): string {
 
   // Alignment comes from where the text sits on the page: form titles are centred there, CV names are not
   const caps = looksLikeTitle(text) && align !== 'right';
+  // FR-L5: measured size raises the level; engine roles still keep a block a heading. Never inside a cell
+  // (agency name, signature title) and never for right-aligned text (dates, signatures)
+  const size = ctx.inCell || align === 'right' ? null : (ctx.sizeOf?.(block) ?? null);
+  if (size === 'largest') return `<h1${alignAttr(align)}>${inner}</h1>`;
+  if (size === 'larger' && (block.kind !== 'paragraph' || (caps && text.length <= 60))) {
+    return `<h2${alignAttr(align)}>${inner}</h2>`;
+  }
   const nearTop = ctx.position < Math.max(3, ctx.total * 0.4);
-  if (block.kind === 'title' || (caps && nearTop && !ctx.pageHasTitle && !ctx.inCell)) {
+  // A block measured at body size is not guessed to be the title from its capitals (a section label near the top)
+  if (block.kind === 'title' || (caps && nearTop && !ctx.pageHasTitle && !ctx.inCell && size !== 'body')) {
     return `<h2${alignAttr(align)}>${inner}</h2>`;
   }
   if (block.kind === 'heading' || (caps && text.length <= 60)) {
@@ -206,11 +217,12 @@ function pageHtml(page: OcrPage, namer: BlankNamer, dropped: string[]): string[]
   const clean = dropStampLines(page.blocks);
   dropped.push(...clean.dropped);
   const content = contentRange(clean.blocks);
+  const sizeOf = pageSizeClasses(clean.blocks);
   // Blocks the engine merged from several paragraphs are split (FR-L1); parts keep the block's position
   const split: Item<Piece>[] = clean.blocks.flatMap((b, i) => splitMerged(b, content).map((item) => ({ item, i })));
   // Decree 30 signature block first (FR-L3), then side-by-side blocks become layout tables (FR-L2)
   withLayoutTables(withSignatureTable(split, content), content).forEach(({ item: b, i }) => {
-    const ctx = { position: i, total: clean.blocks.length, pageHasTitle, content };
+    const ctx = { position: i, total: clean.blocks.length, pageHasTitle, content, sizeOf };
     if (b.kind === 'layout') {
       flush();
       parts.push(layoutTableHtml(withCentredHeader(b), ctx, namer));
