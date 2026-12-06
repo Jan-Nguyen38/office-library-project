@@ -15,7 +15,7 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 | `auth` | ✅ Đã xong | 2026-12-04 | Xem chi tiết bên dưới |
 | Lớp `common` (hạ tầng dùng chung) | ✅ Đã xong | 2026-12-04 | Xem chi tiết bên dưới |
 | `documents` | ⏳ Chưa bắt đầu | | |
-| `templates` (gồm `scan/`) | 🚧 Đang làm | 2026-12-04 | Giữ bố cục bản scan: xong ticket 01–06, xem bên dưới |
+| `templates` (gồm `scan/`) | 🚧 Đang làm | 2026-12-04 | Giữ bố cục bản scan: xong ticket 01–07, xem bên dưới |
 
 ## ✅ `users` (xong ngày 2026-12-04)
 
@@ -86,7 +86,7 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 | 04 FR-L4 lọc chữ con dấu + droppedText | ✅ Đã xong | 2026-12-04 |
 | 05 FR-L2 bảng bố cục + vòng lưu–đọc Word | ✅ Đã xong | 2026-12-04 |
 | 06 FR-L3 phần đầu giấy và khối ký tên theo Nghị định 30 | ✅ Đã xong | 2026-12-04 |
-| 07 FR-L5 loại cỡ chữ tương đối | ⏳ Chưa bắt đầu | |
+| 07 FR-L5 loại cỡ chữ tương đối | ✅ Xong | 2026-12-04 |
 | 08 Chỗ trống từ giấy đã điền (tuỳ chọn, làm sau) | ⏳ Chưa bắt đầu | |
 
 **Ticket 01 đã xong**
@@ -98,6 +98,8 @@ Trạng thái: ✅ Đã xong · 🚧 Đang làm · ⏳ Chưa bắt đầu
 **Còn lại / cần theo dõi**
 - Ngưỡng của FR-L4 (0,78, điều kiện cụm) lấy từ một bản scan thật; cần kiểm tra lại khi nhóm bổ sung bản scan thật.
 - Ngưỡng của FR-L3 (khối ký tên từ 40% chiều rộng, thân bài trong khoảng 30%) và cột trái "Nơi nhận" mới chỉ đo trên NVQS (không có "Nơi nhận") cùng unit test; cần kiểm lại với công văn, quyết định thật.
+- Ngưỡng của FR-L5 (1,1 / 1,25 / 1,4 so với trung vị dòng chữ thường) lấy từ các bản render mẫu gốc và hai mẫu tổng hợp; cần kiểm tra lại trên scan thật. Giới hạn đã biết: dấu làm chiều cao chữ IN HOA dao động khoảng 15%, nên tiêu đề IN HOA 20pt có thể ra `<h2>` (spec FR-L5).
+- Corpus có 17 mẫu: 14 bản render mẫu gốc, 2 nguồn tổng hợp (`scripts/scan-corpus/sources/`, FR-L5) và 1 bản scan thật đã ẩn danh.
 - Các mẫu gốc đã đạt điểm cao nên chủ yếu dùng để chống thụt lùi; nhóm sẽ bổ sung thêm 5–10 bản scan thật.
 
 ## Nợ kỹ thuật khác (phát hiện khi refactor `users`, `auth` và `common`)

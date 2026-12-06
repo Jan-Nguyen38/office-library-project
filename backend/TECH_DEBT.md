@@ -15,7 +15,7 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 | `auth` | ✅ Done | 2026-12-04 | See details below |
 | `common` layer (shared infrastructure) | ✅ Done | 2026-12-04 | See details below |
 | `documents` | ⏳ Not started | | |
-| `templates` (including `scan/`) | 🚧 In progress | 2026-12-04 | Scan layout fidelity: tickets 01–06 done, see below |
+| `templates` (including `scan/`) | 🚧 In progress | 2026-12-04 | Scan layout fidelity: tickets 01–07 done, see below |
 
 ## ✅ `users` (done 2026-12-04)
 
@@ -86,7 +86,7 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 | 04 FR-L4 stamp filter + droppedText | ✅ Done | 2026-12-04 |
 | 05 FR-L2 layout table + Word round trip | ✅ Done | 2026-12-04 |
 | 06 FR-L3 Decree 30 header and signature block | ✅ Done | 2026-12-04 |
-| 07 FR-L5 relative size class | ⏳ Not started | |
+| 07 FR-L5 relative size class | ✅ Done | 2026-12-04 |
 | 08 Blanks from a filled form (opt-in, later) | ⏳ Not started | |
 
 **Ticket 01 done**
@@ -98,6 +98,8 @@ Status: ✅ Done · 🚧 In progress · ⏳ Not started
 **Remaining / to watch**
 - FR-L4 thresholds (0.78, cluster) come from one real scan; re-check them when the team adds real scans.
 - FR-L3 thresholds (signature block from 40% of the width, body text within 30%) and the "Nơi nhận" left column are measured on NVQS only (no "Nơi nhận") plus unit tests; re-check with real official letters and decisions.
+- FR-L5 thresholds (1.1 / 1.25 / 1.4 of the sentence-case median) come from seed renders and two synthetic samples; re-check them on real scans. Known limit: diacritics make capitals vary by ~15%, so a 20pt title in capitals can come out as `<h2>` (spec FR-L5).
+- The corpus has 17 samples: 14 seed renders, 2 synthetic sources (`scripts/scan-corpus/sources/`, FR-L5) and 1 anonymised real scan.
 - Seed samples already score high, so they mostly guard against regressions; the team will add 5–10 more real scans.
 
 ## Other tech debt (found while refactoring `users`, `auth` and `common`)
