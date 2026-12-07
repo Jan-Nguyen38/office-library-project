@@ -169,6 +169,8 @@ Admin upload ─▶ TemplatesController (POST /templates/scan)
 
 - `OcrEngine` does one thing only: **image → structured blocks**. All business rules live in `OcrPostProcessor`, so they can be tested with fake data without calling a real engine.
 - OCR runs asynchronously (NFR-03): `POST /templates/scan` immediately returns a `draftId` with status `processing`, and the frontend polls `GET /templates/scan/:draftId` for per-page progress. This replaces the synchronous response in section 8.
+- Progress detail (added 2026-12-07). The draft also carries optional `phase` (`uploading` → `ocr` → `rate_limited` while the engine waits on a 429 → `building`), `currentBatch` `{from, to}` (the pages of the request in flight, two per request on F0), `retryAfterSec` and `phaseStartedAt`. The engine reports a batch when it is sent, not when it is done, so a 1–2 page file no longer shows 0% until the end. The frontend (`scan-progress.ts`) estimates the bar within the current step from the time spent (uploading 0–5%, OCR 5–90% split by pages, building 92–98%; it never moves back and reaches 100% only by opening the review), shows "Đang nhận dạng trang 1–2/10…" and counts the rate-limit wait down.
+- `meta.json` writes of one draft are queued and written atomically (temporary file, then rename): progress saves are not awaited, and two overlapping writes could leave invalid JSON, which the startup sweep would then delete with the draft.
 
 ### 11.2 Engine choice
 

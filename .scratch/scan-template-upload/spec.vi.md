@@ -169,6 +169,8 @@ Admin upload ─▶ TemplatesController (POST /templates/scan)
 
 - `OcrEngine` chỉ làm một việc: **ảnh → block có cấu trúc**. Mọi quy tắc nghiệp vụ nằm trong `OcrPostProcessor`, nên test được bằng dữ liệu giả mà không cần gọi engine thật.
 - OCR chạy bất đồng bộ (NFR-03): `POST /templates/scan` trả về `draftId` ngay với trạng thái `processing`, frontend poll `GET /templates/scan/:draftId` để lấy tiến độ từng trang. Cách này thay cho response đồng bộ ở mục 8.
+- Chi tiết tiến độ (bổ sung 2026-12-07). Bản nháp có thêm các trường không bắt buộc `phase` (`uploading` → `ocr` → `rate_limited` khi engine chờ vì 429 → `building`), `currentBatch` `{from, to}` (các trang của request đang chạy, hai trang mỗi request trên F0), `retryAfterSec` và `phaseStartedAt`. Engine báo một cụm trang khi gửi đi chứ không phải khi xong, nên file 1–2 trang không còn đứng ở 0% tới lúc kết thúc. Frontend (`scan-progress.ts`) ước lượng thanh trong bước hiện tại theo thời gian đã trôi qua (tải lên 0–5%, OCR 5–90% chia theo trang, dựng bản nháp 92–98%; không bao giờ lùi và chỉ đạt 100% khi mở màn duyệt), hiện "Đang nhận dạng trang 1–2/10…" và đếm ngược thời gian chờ giới hạn tốc độ.
+- Các lần ghi `meta.json` của một bản nháp được xếp hàng và ghi nguyên tử (ghi file tạm rồi đổi tên): lần lưu tiến độ không được chờ, và hai lần ghi chồng nhau có thể để lại JSON hỏng, rồi bước dọn dẹp khi khởi động sẽ xoá luôn bản nháp.
 
 ### 11.2 Lý do chọn engine
 
