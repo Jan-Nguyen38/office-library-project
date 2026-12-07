@@ -30,6 +30,8 @@ export interface IMe {
   avatarUrl: string;
   role: 'user' | 'admin';
 }
+// Step of a scan in progress: file received, reading a batch of pages, waiting on the OCR rate limit, building
+export type ScanPhase = 'uploading' | 'ocr' | 'rate_limited' | 'building';
 // GET /templates/scan/:draftId (template from a scanned PDF/image)
 export interface IScanDraft {
   draftId: string;
@@ -40,6 +42,11 @@ export interface IScanDraft {
   status: 'processing' | 'ready' | 'failed';
   createdAt: string;
   error?: string;
+  // Progress detail while processing; missing on drafts from an older backend
+  phase?: ScanPhase;
+  currentBatch?: { from: number; to: number };
+  retryAfterSec?: number;
+  phaseStartedAt?: string;
   result?: {
     html: string;
     lowConfidenceWords: string[];

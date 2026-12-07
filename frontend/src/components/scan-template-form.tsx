@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import Toolbar from "./toolbar";
 import { BlankHighlight, findBlanks } from "./blank-highlight";
 import { LowConfidenceHighlight } from "./low-confidence-highlight";
+import { useScanProgress } from "./scan-progress";
 
 // Same limits as the backend (spec FR-02, FR-03); checked here only to fail fast
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -45,6 +46,7 @@ export default function ScanTemplateForm({ categories }: { categories: string[] 
     const [uploading, setUploading] = useState(false);
     // Set once the template is saved, so leaving the page no longer deletes anything
     const committed = useRef(false);
+    const progress = useScanProgress(draft, uploading);
 
     const start = async (f: File) => {
         if (!ACCEPT_RE.test(f.name)) return message.error('Chỉ chấp nhận file PDF, JPG hoặc PNG');
@@ -128,10 +130,17 @@ export default function ScanTemplateForm({ categories }: { categories: string[] 
                 </Upload.Dragger>
             )}
 
+            {!draft && uploading && progress && (
+                <Space orientation="vertical" style={{ width: '100%', marginTop: 16 }}>
+                    <div>{progress.label}</div>
+                    <Progress percent={progress.percent} status="active" />
+                </Space>
+            )}
+
             {draft?.status === 'processing' && (
                 <Space orientation="vertical" style={{ width: '100%' }} size="middle">
-                    <div>Đang nhận dạng <strong>{draft.fileName}</strong>: trang {Math.min(draft.processedPages + 1, draft.pageCount)}/{draft.pageCount}</div>
-                    <Progress percent={Math.round((draft.processedPages / draft.pageCount) * 100)} status="active" />
+                    <div><strong>{draft.fileName}</strong>: {progress?.label}</div>
+                    <Progress percent={progress?.percent ?? 0} status="active" />
                     <Button onClick={cancel}>Hủy</Button>
                 </Space>
             )}
