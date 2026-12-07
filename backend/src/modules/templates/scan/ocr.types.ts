@@ -66,13 +66,24 @@ export interface OcrPage {
   words: OcrWord[];
 }
 
+// Pages are sent in batches (two per request on Azure F0). The engine reports when a batch starts and when it
+// waits on a rate limit, so the UI can say what is happening instead of sitting still.
+export interface OcrProgress {
+  phase: 'ocr' | 'rate_limited';
+  // Pages finished before this batch
+  processedPages: number;
+  // Pages of the batch being read, 1-based and inclusive
+  currentBatch: { from: number; to: number };
+  // rate_limited only: seconds until the engine tries again
+  retryAfterSec?: number;
+}
+
 export interface OcrInput {
   buffer: Buffer;
   mimeType: string;
   pageCount: number;
   signal?: AbortSignal;
-  // Called after each recognised page so the UI can show "page x/y"
-  onProgress?: (processedPages: number) => void;
+  onProgress?: (progress: OcrProgress) => void;
 }
 
 export interface OcrEngine {

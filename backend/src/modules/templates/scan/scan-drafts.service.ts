@@ -37,6 +37,9 @@ export const SCANS_PER_MINUTE = 10;
 export const MAX_CONCURRENT_SCANS = 3;
 
 export type ScanDraftStatus = 'processing' | 'ready' | 'failed';
+// While processing: file received and waiting for OCR, reading a batch of pages, waiting on the OCR rate limit,
+// building the draft from the OCR result
+export type ScanPhase = 'uploading' | 'ocr' | 'rate_limited' | 'building';
 
 interface DraftMeta {
   id: string;
@@ -50,6 +53,12 @@ interface DraftMeta {
   createdAt: string;
   error?: string;
   result?: Omit<ScanDraftContent, 'textLength'>;
+  // Progress detail, all optional (drafts saved before they existed have none)
+  phase?: ScanPhase;
+  currentBatch?: { from: number; to: number };
+  retryAfterSec?: number;
+  // When the current phase (or batch) started, so the client can animate within it
+  phaseStartedAt?: string;
 }
 
 // What the API returns: no owner id, no file paths
@@ -122,6 +131,8 @@ export class ScanDraftsService implements OnModuleInit, OnModuleDestroy {
       processedPages: 0,
       status: 'processing',
       createdAt: new Date().toISOString(),
+      phase: 'uploading',
+      phaseStartedAt: new Date().toISOString(),
     };
     await mkdir(this.dir(meta.id), { recursive: true });
     await writeFile(join(this.dir(meta.id), `source${type.ext}`), file.buffer);
@@ -173,11 +184,19 @@ export class ScanDraftsService implements OnModuleInit, OnModuleDestroy {
         mimeType: meta.mimeType,
         pageCount: meta.pageCount,
         signal,
-        onProgress: (n) => {
-          meta.processedPages = n;
+        onProgress: ({ phase, processedPages, currentBatch, retryAfterSec }) => {
+          Object.assign(meta, { phase, processedPages, currentBatch, retryAfterSec, phaseStartedAt: new Date().toISOString() });
           void this.save(meta).catch(() => undefined);
         },
       });
+      Object.assign(meta, {
+        phase: 'building',
+        processedPages: meta.pageCount,
+        currentBatch: undefined,
+        retryAfterSec: undefined,
+        phaseStartedAt: new Date().toISOString(),
+      });
+      void this.save(meta).catch(() => undefined);
       const { textLength, ...result } = buildDraft(pages, this.lowConfidence);
       if (!textLength) throw new OcrUserError('Không nhận dạng được nội dung. Hãy thử bản scan rõ nét hơn.');
       result.html = sanitizeContent(result.html);
@@ -244,7 +263,6 @@ export class ScanDraftsService implements OnModuleInit, OnModuleDestroy {
     await writeFile(`${file}.tmp`, json);
     await rename(`${file}.tmp`, file);
   }
-
 
   private async discard(id: string) {
     this.discarded.add(id);

@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { AzureAnalyzeResult, azureLayoutToPages } from './azure-layout.mapper';
-import { OcrEngine, OcrInput, OcrPage, OcrUserError } from './ocr.types';
+import { OcrEngine, OcrInput, OcrPage, OcrProgress, OcrUserError } from './ocr.types';
 
 const API_VERSION = '2024-11-30';
 const MAX_POLLS = 120;
@@ -48,6 +48,12 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   });
 
 // Azure Document Intelligence, "prebuilt-layout" model, over its REST API:
+// Told before a rate-limit wait (seconds) and when the request is sent again
+interface RateLimitHooks {
+  onRateLimit?: (sec: number) => void;
+  onRetry?: () => void;
+}
+
 // POST .../prebuilt-layout:analyze -> 202 + Operation-Location -> poll GET until succeeded.
 export class AzureLayoutOcrEngine implements OcrEngine {
   readonly name = 'azure-layout';
@@ -69,8 +75,13 @@ export class AzureLayoutOcrEngine implements OcrEngine {
     const chunks: AnalyzeChunk[] = [];
     for (let first = 1; first <= pageCount; first += step) {
       const last = Math.min(first + step - 1, pageCount);
-      chunks.push({ firstPage: first, result: await this.analyzeRange(base64Source, `${first}-${last}`, signal) });
-      onProgress?.(last);
+      const report = (p: Pick<OcrProgress, 'phase' | 'retryAfterSec'>) =>
+        onProgress?.({ ...p, processedPages: first - 1, currentBatch: { from: first, to: last } });
+      report({ phase: 'ocr' });
+      const onRateLimit = (sec: number) => report({ phase: 'rate_limited', retryAfterSec: sec });
+      // After a rate-limit wait the batch is being read again
+      const onRetry = () => report({ phase: 'ocr' });
+      chunks.push({ firstPage: first, result: await this.analyzeRange(base64Source, `${first}-${last}`, signal, { onRateLimit, onRetry }) });
     }
     return chunks;
   }
@@ -82,7 +93,7 @@ export class AzureLayoutOcrEngine implements OcrEngine {
     };
   }
 
-  async analyzeRange(base64Source: string, pages: string, signal?: AbortSignal): Promise<AzureAnalyzeResult> {
+  async analyzeRange(base64Source: string, pages: string, signal?: AbortSignal, waits: RateLimitHooks = {}): Promise<AzureAnalyzeResult> {
     const url =
       `${this.base}/documentintelligence/documentModels/prebuilt-layout:analyze` +
       `?api-version=${API_VERSION}&pages=${pages}` +
@@ -93,7 +104,7 @@ export class AzureLayoutOcrEngine implements OcrEngine {
       headers: this.headers(true),
       body: JSON.stringify({ base64Source }),
       signal,
-    });
+    }, waits);
     if (start.status !== 202) throw await this.failure(start);
     const operation = start.headers.get('operation-location');
     if (!operation) throw new Error('Azure response has no Operation-Location header');
@@ -101,7 +112,7 @@ export class AzureLayoutOcrEngine implements OcrEngine {
     let wait = retryAfter(start, 1);
     for (let i = 0; i < MAX_POLLS; i++) {
       await sleep(Math.min(wait, 5) * 1000, signal);
-      const res = await this.fetchWithRetry(operation, { headers: this.headers(), signal });
+      const res = await this.fetchWithRetry(operation, { headers: this.headers(), signal }, waits);
       if (!res.ok) throw await this.failure(res);
       wait = retryAfter(res, 1);
       const body = (await res.json()) as AnalyzeOperation;
@@ -116,14 +127,16 @@ export class AzureLayoutOcrEngine implements OcrEngine {
 
   // The free F0 tier allows only a few analyze calls in a burst (measured: 429 after 4 one-page documents,
   // "retry after 17 seconds"). A multi-page PDF needs one call per 2 pages, so wait and retry instead of failing.
-  private async fetchWithRetry(url: string, init: RequestInit & { signal?: AbortSignal }): Promise<Response> {
+  private async fetchWithRetry(url: string, init: RequestInit & { signal?: AbortSignal }, waits: RateLimitHooks = {}): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       const res = await fetch(url, init);
       if (res.status !== 429 || attempt >= MAX_RETRIES_429) return res;
       const wait = Math.min(retryAfter(res, 10), 30);
       this.logger.log(`Azure rate limit (429), retrying in ${wait}s`);
       await res.body?.cancel();
+      waits.onRateLimit?.(Math.ceil(wait));
       await sleep(wait * 1000, init.signal);
+      waits.onRetry?.();
     }
   }
 

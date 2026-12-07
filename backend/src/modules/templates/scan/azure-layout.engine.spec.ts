@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import { AzureLayoutOcrEngine } from './azure-layout.engine';
 import { AzureAnalyzeResult } from './azure-layout.mapper';
+import { OcrProgress } from './ocr.types';
 
 const ENDPOINT = 'https://res.cognitiveservices.azure.com/';
 const OPERATION = 'https://res.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-layout/analyzeResults/op1';
@@ -48,21 +49,51 @@ describe('AzureLayoutOcrEngine', () => {
 
   it('reads a PDF two pages per request (F0) and keeps page numbers', async () => {
     fakeAzure();
-    const progress: number[] = [];
+    const progress: OcrProgress[] = [];
     const engine = new AzureLayoutOcrEngine({ endpoint: ENDPOINT, key: 'k', pagesPerRequest: 2 });
-    const pages = await engine.recognize({ buffer: Buffer.from('%PDF-'), mimeType: 'application/pdf', pageCount: 3, onProgress: (n) => progress.push(n) });
+    const pages = await engine.recognize({ buffer: Buffer.from('%PDF-'), mimeType: 'application/pdf', pageCount: 3, onProgress: (p) => progress.push(p) });
     expect(pages.map((p) => p.index)).toEqual([1, 2, 3]);
     expect(pages.map((p) => p.blocks[0])).toMatchObject([{ text: 'Trang 1' }, { text: 'Trang 2' }, { text: 'Trang 3' }]);
     expect(calls.filter((c) => c.startsWith('POST')).map((c) => c.match(/pages=([\d-]+)/)?.[1])).toEqual(['1-2', '3-3']);
-    expect(progress).toEqual([2, 3]);
+    expect(progress).toEqual([
+      { phase: 'ocr', processedPages: 0, currentBatch: { from: 1, to: 2 } },
+      { phase: 'ocr', processedPages: 2, currentBatch: { from: 3, to: 3 } },
+    ]);
   }, 15_000);
 
-  it('waits and retries when the free tier rate limit answers 429', async () => {
-    fakeAzure({ throttleFirst: 1 });
+  it('reports each batch before sending it, in order, with the pages done so far', async () => {
+    fakeAzure();
+    const progress: OcrProgress[] = [];
     const engine = new AzureLayoutOcrEngine({ endpoint: ENDPOINT, key: 'k', pagesPerRequest: 2 });
-    const pages = await engine.recognize({ buffer: Buffer.from('x'), mimeType: 'image/png', pageCount: 1 });
+    await engine.analyzeAll({
+      buffer: Buffer.from('%PDF-'),
+      mimeType: 'application/pdf',
+      pageCount: 4,
+      onProgress: (p) => {
+        progress.push(p);
+        // Told before the request: the batch is not sent yet
+        expect(calls.filter((c) => c.startsWith('POST'))).toHaveLength(p.processedPages / 2);
+      },
+    });
+    expect(progress.map((p) => [p.phase, p.currentBatch])).toEqual([
+      ['ocr', { from: 1, to: 2 }],
+      ['ocr', { from: 3, to: 4 }],
+    ]);
+  }, 15_000);
+
+  it('waits and retries when the free tier rate limit answers 429, and says so while it waits', async () => {
+    fakeAzure({ throttleFirst: 1 });
+    const progress: OcrProgress[] = [];
+    const engine = new AzureLayoutOcrEngine({ endpoint: ENDPOINT, key: 'k', pagesPerRequest: 2 });
+    const pages = await engine.recognize({ buffer: Buffer.from('x'), mimeType: 'image/png', pageCount: 1, onProgress: (p) => progress.push(p) });
     expect(pages).toHaveLength(1);
     expect(calls.filter((c) => c.startsWith('POST'))).toHaveLength(2);
+    const batch = { from: 1, to: 1 };
+    expect(progress).toEqual([
+      { phase: 'ocr', processedPages: 0, currentBatch: batch },
+      { phase: 'rate_limited', processedPages: 0, currentBatch: batch, retryAfterSec: 1 },
+      { phase: 'ocr', processedPages: 0, currentBatch: batch }, // reading again after the wait
+    ]);
   }, 15_000);
 
   it('gives up with a clear message when 429 keeps coming', async () => {
