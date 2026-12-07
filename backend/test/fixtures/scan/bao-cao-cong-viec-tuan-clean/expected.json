@@ -1,0 +1,55 @@
+{
+  "blocks": [
+    {
+      "anchor": "BÁO CÁO CÔNG VIỆC",
+      "align": "center",
+      "lines": 1,
+      "size": "larger"
+    },
+    {
+      "anchor": "Tuần - từ / đến /",
+      "align": "center",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Người báo cáo: -",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "1. Kết quả đã thực",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Công việc"
+    },
+    {
+      "anchor": "Tiến độ"
+    },
+    {
+      "anchor": "Ghi chú"
+    },
+    {
+      "anchor": "2. Khó khăn, vướng",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "3. Kế hoạch tuần",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Ghi chú thêm",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    }
+  ]
+}

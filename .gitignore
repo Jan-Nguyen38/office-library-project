@@ -5,13 +5,31 @@ node_modules/
 dist/
 .next/
 out/
+coverage/
 *.tsbuildinfo
 
-# Environment (secrets) - keep .env.example
+# Environment (secrets): ignore every variant, keep the examples
 .env
-.env*.local
+.env.*
+!.env.example
+
+# User uploads (UUID-named); seeded templates stay tracked
+backend/public/templates/????????-????-????-????-????????????.*
+backend/public/thumbnails/????????-????-????-????-????????????.*
+
+# Secrets / keys
+*.pem
+
+# Claude Code personal settings
+.claude/settings.local.json
 
 # Logs / OS
 *.log
 .DS_Store
 Thumbs.db
+
+# Scan drafts (temporary OCR uploads, deleted after 24 h)
+backend/storage/scan-drafts/
+
+# Scan corpus work files: rendered/real scan images and the anonymisation map (personal data, never committed)
+backend/storage/scan-corpus/

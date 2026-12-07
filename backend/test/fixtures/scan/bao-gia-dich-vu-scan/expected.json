@@ -1,0 +1,82 @@
+{
+  "blocks": [
+    {
+      "anchor": "BẢNG BÁO GIÁ",
+      "align": "center",
+      "lines": 1,
+      "size": "larger"
+    },
+    {
+      "anchor": "Số: BG- - Ngày: /",
+      "align": "center",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Kính gửi:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Cảm ơn Quý khách",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Hạng mục"
+    },
+    {
+      "anchor": "Đơn vị"
+    },
+    {
+      "anchor": "Số lượng"
+    },
+    {
+      "anchor": "Đơn giá (VNĐ)"
+    },
+    {
+      "anchor": "Thành tiền (VNĐ)"
+    },
+    {
+      "anchor": "Tổng cộng (chưa VAT)"
+    },
+    {
+      "anchor": "Điều khoản",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Báo giá có hiệu lực",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Thanh toán: .",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Thời gian triển khai:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Mọi thắc mắc xin",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "ĐẠI DIỆN CÔNG TY",
+      "align": "right",
+      "lines": 2,
+      "size": "body"
+    }
+  ]
+}

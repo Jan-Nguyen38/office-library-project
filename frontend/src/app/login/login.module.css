@@ -1,0 +1,42 @@
+.page {
+  display: flex;
+  justify-content: center;
+  padding: 72px 16px;
+}
+
+.card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  padding: 32px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.lead {
+  margin: 0 0 24px;
+  color: var(--graphite);
+}
+
+.alert {
+  margin-bottom: 16px;
+}
+
+.note {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--graphite);
+}
+
+@media (max-width: 640px) {
+  .page { padding: 32px 16px; }
+  .card { padding: 24px 20px; }
+}

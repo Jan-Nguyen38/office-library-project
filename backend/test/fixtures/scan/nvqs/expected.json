@@ -1,0 +1,30 @@
+{
+  "blocks": [
+    { "anchor": "BỘ XÂY DỰNG", "row": "header", "column": 1, "align": "center", "lines": 3, "size": "body" },
+    { "anchor": "CỘNG HÒA XÃ HỘI CHỦ", "row": "header", "column": 2, "align": "center", "lines": 2, "size": "body" },
+    { "anchor": "TP. Hồ Chí Minh, ngày", "align": "right", "lines": 1, "size": "body" },
+    { "anchor": "GIẤY CHỨNG NHẬN SINH VIÊN", "align": "center", "lines": 2, "size": "larger" },
+    { "anchor": "HIỆU TRƯỞNG TRƯỜNG ĐẠI HỌC", "align": "center", "lines": 1, "size": "body" },
+    { "anchor": "Căn cứ Luật Nghĩa vụ", "align": "center", "lines": 1, "size": "body" },
+    { "anchor": "CHỨNG NHẬN:", "align": "center", "lines": 1, "size": "body" },
+    { "anchor": "Sinh viên:", "row": "student", "column": 1, "align": "left" },
+    { "anchor": "Mã số sinh viên:", "row": "student", "column": 2, "align": "left" },
+    { "anchor": "Ngày sinh:", "row": "birth", "column": 1, "align": "left" },
+    { "anchor": "Giới tính:", "row": "birth", "column": 2, "align": "left" },
+    { "anchor": "Nơi thường trú:", "align": "left" },
+    { "anchor": "Trình độ:", "row": "level", "column": 1, "align": "left" },
+    { "anchor": "Hình thức:", "row": "level", "column": 2, "align": "left" },
+    { "anchor": "Khóa học:", "row": "course", "column": 1, "align": "left" },
+    { "anchor": "Năm học:", "row": "course", "column": 2, "align": "left" },
+    { "anchor": "Ngành học:", "align": "left" },
+    { "anchor": "Thời gian đào tạo:", "align": "left" },
+    { "anchor": "Nhà trường đề nghị", "align": "left", "lines": 1, "size": "body" },
+    { "anchor": "TL. HIỆU TRƯỞNG", "row": "signature", "column": 2, "align": "center", "lines": 2 },
+    { "anchor": "TS. Phan Quốc Việt", "row": "signature", "column": 2, "align": "center" }
+  ],
+  "absent": [
+    { "block": "ĐẠI HỌC GIAO THÔNG VẬN TẢI THÀNH PHỐ HỒ CHÍ MINH" },
+    { "contains": "XÂY TL." },
+    { "contains": "BỘ TS." }
+  ]
+}

@@ -1,21 +1,40 @@
 {
-    // Use IntelliSense to learn about possible attributes.
-    // Hover to view descriptions of existing attributes.
-    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    // One debug entry: "Debug: Full stack" (F5) starts the backend and the frontend together; stopping it stops both.
+    // The two configurations below are its parts, hidden from the Run and Debug list so neither is started twice.
     "version": "0.2.0",
     "configurations": [
-        
         {
-            "type": "node",
+            // NestJS on :8080, same as `npm run start:debug` (SWC build + watch; the debugger re-attaches after each reload)
+            "type": "node-terminal",
             "request": "launch",
-            "name": "Launch Program",
-            "skipFiles": [
-                "<node_internals>/**"
-            ],
-            "program": "${file}",
-            "outFiles": [
-                "${workspaceFolder}/**/*.js"
-            ]
+            "name": "Backend",
+            "command": "npm run start:debug",
+            "cwd": "${workspaceFolder}/backend",
+            "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
+            "presentation": { "hidden": true }
+        },
+        {
+            // Next.js on :3000 (server components, route handlers), then Chrome under the debugger for client code
+            "type": "node-terminal",
+            "request": "launch",
+            "name": "Frontend",
+            "command": "npm run dev",
+            "cwd": "${workspaceFolder}/frontend",
+            "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
+            "serverReadyAction": {
+                "pattern": "- Local:\\s+(https?://\\S+)",
+                "uriFormat": "%s",
+                "action": "debugWithChrome",
+                "webRoot": "${workspaceFolder}/frontend"
+            },
+            "presentation": { "hidden": true }
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Debug: Full stack",
+            "configurations": ["Backend", "Frontend"],
+            "stopAll": true
         }
     ]
 }

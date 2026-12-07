@@ -1,0 +1,49 @@
+{
+  "blocks": [
+    {
+      "anchor": "Mục tiêu nghề nghiệp",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Kinh nghiệm làm việc",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "- ( - )",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Học vấn",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Kỹ năng",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Nhóm kỹ năng"
+    },
+    {
+      "anchor": "Chi tiết"
+    },
+    {
+      "anchor": "Chuyên môn"
+    },
+    {
+      "anchor": "Ngoại ngữ"
+    },
+    {
+      "anchor": "Tin học"
+    }
+  ]
+}

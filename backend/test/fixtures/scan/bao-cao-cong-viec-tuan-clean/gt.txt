@@ -1,0 +1,21 @@
+BÁO CÁO CÔNG VIỆC TUẦN
+Tuần [..] - từ [..]/[..] đến [..]/[..]/[....]
+Người báo cáo: [Họ và tên] - Bộ phận: [Tên phòng ban]
+1. Kết quả đã thực hiện
+Công việc
+Tiến độ
+Ghi chú
+[Công việc 1]
+100%
+[Ghi chú]
+[Công việc 2]
+[..]%
+[Ghi chú]
+2. Khó khăn, vướng mắc
+[Vấn đề gặp phải]
+[Đề xuất hướng giải quyết]
+3. Kế hoạch tuần tới
+[Công việc dự kiến 1]
+[Công việc dự kiến 2]
+Ghi chú thêm
+[Thông tin bổ sung nếu có]
