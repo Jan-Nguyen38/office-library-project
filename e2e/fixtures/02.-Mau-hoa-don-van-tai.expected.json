@@ -1,0 +1,32 @@
+{
+  "file": "02.-Mau-hoa-don-van-tai.pdf",
+  "knownIssue": "Heading hierarchy: the logo text \"MISA® TIN CẬY - TIỆN ÍCH - TẬN TÌNH\" comes out as h1 (FR-L5 largest) and the title \"HÓA ĐƠN GIÁ TRỊ GIA TĂNG\" stays a paragraph inside a layout-table cell, where heading rules are off.",
+  "texts": [
+    "CÔNG TY CỔ PHẦN MISA",
+    "Mã số thuế: 0101243150-104",
+    "Địa chỉ: Tầng 9 Technosoft, Duy Tân, Cầu Giấy, Hà Nội, Việt Nam",
+    "HÓA ĐƠN GIÁ TRỊ GIA TĂNG",
+    "Ngày 13 tháng 1 năm 2022",
+    "Ký hiệu: 1K22TAB",
+    "Số: 00000000",
+    "Họ tên người mua hàng: Lê Bảo An",
+    "Tên đơn vị: Công ty Cổ phần Minh Phát",
+    "Địa chỉ: 34, đường Nguyễn Lân, quận Thanh Xuân, Hà Nội",
+    "Mã số thuế: 0100100022",
+    "Hình thức thanh toán: TM/CK",
+    "Cộng tiền hàng:",
+    "Thuế suất GTGT:",
+    "Tiền thuế GTGT:",
+    "Tổng tiền thanh toán:",
+    "Số tiền viết bằng chữ:",
+    "Người mua hàng",
+    "Người bán hàng",
+    "Mã tra cứu: GEHMF8P8P",
+    "Phát hành bởi phần mềm meInvoice.vn - Công ty Cổ phần MISA (www.misa.com.vn) - MST: 0101243150"
+  ],
+  "headings": [{ "tag": "h2", "text": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG" }],
+  "tables": [
+    { "header": ["STT", "Tên hàng hóa, dịch vụ", "ĐVT", "Số lượng", "Đơn giá", "Thành tiền"] },
+    { "header": ["", "Cộng tiền hàng:"], "rows": 4 }
+  ]
+}
