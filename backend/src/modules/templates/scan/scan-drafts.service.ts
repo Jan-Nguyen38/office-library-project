@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { PDFDocument } from 'pdf-lib';
 import { sanitizeContent } from '../../../common/utils/sanitize-html';
@@ -66,6 +66,9 @@ export class ScanDraftsService implements OnModuleInit, OnModuleDestroy {
   private readonly cache = new Map<string, DraftMeta>();
   // Deleted while OCR may still be finishing: a late save must not put them back in the cache
   private readonly discarded = new Set<string>();
+  // Pending meta.json writes per draft, chained so they run one at a time in call order: progress saves are
+  // fired without waiting, and two overlapping writes of one file could leave invalid JSON on disk
+  private readonly saveQueues = new Map<string, Promise<void>>();
   private sweeper?: NodeJS.Timeout;
   private readonly lowConfidence: number;
   private readonly perAdmin = new FixedWindow(SCANS_PER_MINUTE);
@@ -178,6 +181,8 @@ export class ScanDraftsService implements OnModuleInit, OnModuleDestroy {
       const { textLength, ...result } = buildDraft(pages, this.lowConfidence);
       if (!textLength) throw new OcrUserError('Không nhận dạng được nội dung. Hãy thử bản scan rõ nét hơn.');
       result.html = sanitizeContent(result.html);
+      // Progress writes still in flight finish first; the final save below is then the last one on disk
+      await this.flushSaves(meta.id);
       Object.assign(meta, { status: 'ready', processedPages: meta.pageCount, result });
     } catch (e) {
       if (cancel.signal.aborted) return; // deleted by the admin: nothing left to update
@@ -207,11 +212,39 @@ export class ScanDraftsService implements OnModuleInit, OnModuleDestroy {
     return join(this.root, id);
   }
 
-  // Fails with ENOENT once the draft folder is deleted, so a cancelled draft is never recreated
-  private async save(meta: DraftMeta) {
+  // Updates the cache at once and queues the write. The JSON is taken now, so each write stores the state of
+  // its own call even if meta changes before its turn. Fails with ENOENT once the draft folder is deleted, so a
+  // cancelled draft is never recreated.
+  private save(meta: DraftMeta): Promise<void> {
     if (!this.discarded.has(meta.id)) this.cache.set(meta.id, { ...meta });
-    await writeFile(join(this.dir(meta.id), 'meta.json'), JSON.stringify(meta));
+    const json = JSON.stringify(meta);
+    return this.enqueueSave(meta.id, () => this.writeMeta(meta.id, json));
   }
+
+  // Runs fn after the draft's previous writes, failed ones included, so one error never blocks the queue
+  private enqueueSave(id: string, fn: () => Promise<void>): Promise<void> {
+    const next = (this.saveQueues.get(id) ?? Promise.resolve()).then(fn, fn);
+    this.saveQueues.set(id, next);
+    next
+      .finally(() => {
+        if (this.saveQueues.get(id) === next) this.saveQueues.delete(id);
+      })
+      .catch(() => undefined); // the caller handles the error; this branch only cleans up
+    return next;
+  }
+
+  // Resolves once every write queued so far for the draft has finished, whether it succeeded or not
+  private async flushSaves(id: string): Promise<void> {
+    await this.saveQueues.get(id)?.catch(() => undefined);
+  }
+
+  // Atomic replace: a reader (or a crash) sees the old file or the new one, never a half-written one
+  private async writeMeta(id: string, json: string): Promise<void> {
+    const file = join(this.dir(id), 'meta.json');
+    await writeFile(`${file}.tmp`, json);
+    await rename(`${file}.tmp`, file);
+  }
+
 
   private async discard(id: string) {
     this.discarded.add(id);
@@ -249,7 +282,7 @@ export class ScanDraftsService implements OnModuleInit, OnModuleDestroy {
           await this.discard(id);
         } else if (atStartup && meta.status === 'processing') {
           Object.assign(meta, { status: 'failed', error: 'Máy chủ khởi động lại trong lúc nhận dạng. Vui lòng thử lại.' });
-          await writeFile(join(dir, 'meta.json'), JSON.stringify(meta));
+          await this.enqueueSave(id, () => this.writeMeta(id, JSON.stringify(meta)));
         }
       } catch {
         await rm(dir, { recursive: true, force: true }); // no readable meta.json: leftover from a failed upload
