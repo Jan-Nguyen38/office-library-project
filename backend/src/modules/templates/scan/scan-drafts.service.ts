@@ -121,8 +121,12 @@ export class ScanDraftsService implements OnModuleInit, OnModuleDestroy {
       throw new HttpException('Quá nhiều lượt nhận dạng, vui lòng thử lại sau 1 phút', HttpStatus.TOO_MANY_REQUESTS);
     }
 
+    const id = randomUUID();
+    const cancel = new AbortController();
+    this.running.set(id, cancel); // counted by MAX_CONCURRENT_SCANS from here, before any await
+
     const meta: DraftMeta = {
-      id: randomUUID(),
+      id,
       ownerId,
       fileName: utf8FileName(file.originalname),
       mimeType: type.mime,
@@ -134,11 +138,14 @@ export class ScanDraftsService implements OnModuleInit, OnModuleDestroy {
       phase: 'uploading',
       phaseStartedAt: new Date().toISOString(),
     };
-    await mkdir(this.dir(meta.id), { recursive: true });
-    await writeFile(join(this.dir(meta.id), `source${type.ext}`), file.buffer);
-    await this.save(meta);
-    const cancel = new AbortController();
-    this.running.set(meta.id, cancel); // counted from now on by MAX_CONCURRENT_SCANS
+    try {
+      await mkdir(this.dir(meta.id), { recursive: true });
+      await writeFile(join(this.dir(meta.id), `source${type.ext}`), file.buffer);
+      await this.save(meta);
+    } catch (e) {
+      this.running.delete(id);
+      throw e;
+    }
     void this.process(meta, file.buffer, cancel);
     return this.view(meta);
   }
