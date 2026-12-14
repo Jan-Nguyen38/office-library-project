@@ -8,4 +8,4 @@ exit 0
 
 fi
 
-npm --prefix backend test --silent 1>&2 || exit 2
+npm --prefix "$CLAUDE_PROJECT_DIR/backend" test --silent 1>&2 || exit 2

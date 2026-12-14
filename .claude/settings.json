@@ -32,7 +32,7 @@
       {
         "matcher": "Edit|Write",
         "hooks": [
-          { "type": "command", "command": "npm --prefix backend run lint --silent && npm --prefix backend run typecheck --silent || exit 2" }
+          { "type": "command", "command": "npm --prefix \"$CLAUDE_PROJECT_DIR/backend\" run lint 1>&2 && npm --prefix \"$CLAUDE_PROJECT_DIR/backend\" run typecheck 1>&2 || exit 2" }
         ]
       }
     ],
