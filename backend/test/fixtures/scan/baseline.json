@@ -1,0 +1,495 @@
+{
+  "bao-cao-cong-viec-tuan-clean": {
+    "tally": {
+      "presence": {
+        "hit": 10,
+        "total": 10
+      },
+      "align": {
+        "hit": 7,
+        "total": 7
+      },
+      "lines": {
+        "hit": 7,
+        "total": 7
+      },
+      "size": {
+        "hit": 7,
+        "total": 7
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0.033
+  },
+  "bao-cao-cong-viec-tuan-scan": {
+    "tally": {
+      "presence": {
+        "hit": 10,
+        "total": 10
+      },
+      "align": {
+        "hit": 7,
+        "total": 7
+      },
+      "lines": {
+        "hit": 7,
+        "total": 7
+      },
+      "size": {
+        "hit": 7,
+        "total": 7
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0.033
+  },
+  "bao-gia-dich-vu-clean": {
+    "tally": {
+      "presence": {
+        "hit": 16,
+        "total": 16
+      },
+      "align": {
+        "hit": 10,
+        "total": 10
+      },
+      "lines": {
+        "hit": 10,
+        "total": 10
+      },
+      "size": {
+        "hit": 10,
+        "total": 10
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0
+  },
+  "bao-gia-dich-vu-scan": {
+    "tally": {
+      "presence": {
+        "hit": 16,
+        "total": 16
+      },
+      "align": {
+        "hit": 10,
+        "total": 10
+      },
+      "lines": {
+        "hit": 10,
+        "total": 10
+      },
+      "size": {
+        "hit": 10,
+        "total": 10
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0.0044
+  },
+  "bien-ban-cuoc-hop-clean": {
+    "tally": {
+      "presence": {
+        "hit": 19,
+        "total": 19
+      },
+      "align": {
+        "hit": 12,
+        "total": 12
+      },
+      "lines": {
+        "hit": 12,
+        "total": 12
+      },
+      "size": {
+        "hit": 12,
+        "total": 12
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0.015
+  },
+  "bien-ban-cuoc-hop-scan": {
+    "tally": {
+      "presence": {
+        "hit": 19,
+        "total": 19
+      },
+      "align": {
+        "hit": 12,
+        "total": 12
+      },
+      "lines": {
+        "hit": 12,
+        "total": 12
+      },
+      "size": {
+        "hit": 12,
+        "total": 12
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0.015
+  },
+  "cv-xin-viec-clean": {
+    "tally": {
+      "presence": {
+        "hit": 10,
+        "total": 10
+      },
+      "align": {
+        "hit": 5,
+        "total": 5
+      },
+      "lines": {
+        "hit": 5,
+        "total": 5
+      },
+      "size": {
+        "hit": 5,
+        "total": 5
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0
+  },
+  "cv-xin-viec-scan": {
+    "tally": {
+      "presence": {
+        "hit": 9,
+        "total": 10
+      },
+      "align": {
+        "hit": 4,
+        "total": 5
+      },
+      "lines": {
+        "hit": 4,
+        "total": 5
+      },
+      "size": {
+        "hit": 4,
+        "total": 5
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0.0556
+  },
+  "don-xin-nghi-phep-clean": {
+    "tally": {
+      "presence": {
+        "hit": 16,
+        "total": 16
+      },
+      "align": {
+        "hit": 12,
+        "total": 12
+      },
+      "lines": {
+        "hit": 12,
+        "total": 12
+      },
+      "size": {
+        "hit": 12,
+        "total": 12
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0
+  },
+  "don-xin-nghi-phep-scan": {
+    "tally": {
+      "presence": {
+        "hit": 16,
+        "total": 16
+      },
+      "align": {
+        "hit": 12,
+        "total": 12
+      },
+      "lines": {
+        "hit": 12,
+        "total": 12
+      },
+      "size": {
+        "hit": 12,
+        "total": 12
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0
+  },
+  "hop-dong-lao-dong-clean": {
+    "tally": {
+      "presence": {
+        "hit": 34,
+        "total": 34
+      },
+      "align": {
+        "hit": 20,
+        "total": 20
+      },
+      "lines": {
+        "hit": 20,
+        "total": 20
+      },
+      "size": {
+        "hit": 20,
+        "total": 20
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0.0131
+  },
+  "hop-dong-lao-dong-scan": {
+    "tally": {
+      "presence": {
+        "hit": 34,
+        "total": 34
+      },
+      "align": {
+        "hit": 20,
+        "total": 20
+      },
+      "lines": {
+        "hit": 20,
+        "total": 20
+      },
+      "size": {
+        "hit": 20,
+        "total": 20
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0.0151
+  },
+  "nvqs": {
+    "tally": {
+      "presence": {
+        "hit": 20,
+        "total": 21
+      },
+      "align": {
+        "hit": 20,
+        "total": 21
+      },
+      "lines": {
+        "hit": 7,
+        "total": 9
+      },
+      "size": {
+        "hit": 7,
+        "total": 8
+      },
+      "column": {
+        "hit": 12,
+        "total": 12
+      },
+      "absent": {
+        "hit": 3,
+        "total": 3
+      }
+    },
+    "cer": 0.0012
+  },
+  "quy-che-noi-bo-scan": {
+    "tally": {
+      "presence": {
+        "hit": 15,
+        "total": 18
+      },
+      "align": {
+        "hit": 15,
+        "total": 18
+      },
+      "lines": {
+        "hit": 12,
+        "total": 18
+      },
+      "size": {
+        "hit": 15,
+        "total": 18
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0
+  },
+  "thong-bao-co-chu-scan": {
+    "tally": {
+      "presence": {
+        "hit": 14,
+        "total": 17
+      },
+      "align": {
+        "hit": 14,
+        "total": 17
+      },
+      "lines": {
+        "hit": 13,
+        "total": 17
+      },
+      "size": {
+        "hit": 13,
+        "total": 17
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0.0009
+  },
+  "thu-moi-su-kien-clean": {
+    "tally": {
+      "presence": {
+        "hit": 16,
+        "total": 16
+      },
+      "align": {
+        "hit": 11,
+        "total": 11
+      },
+      "lines": {
+        "hit": 11,
+        "total": 11
+      },
+      "size": {
+        "hit": 11,
+        "total": 11
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0
+  },
+  "thu-moi-su-kien-scan": {
+    "tally": {
+      "presence": {
+        "hit": 16,
+        "total": 16
+      },
+      "align": {
+        "hit": 11,
+        "total": 11
+      },
+      "lines": {
+        "hit": 11,
+        "total": 11
+      },
+      "size": {
+        "hit": 11,
+        "total": 11
+      },
+      "column": {
+        "hit": 0,
+        "total": 0
+      },
+      "absent": {
+        "hit": 0,
+        "total": 0
+      }
+    },
+    "cer": 0
+  }
+}

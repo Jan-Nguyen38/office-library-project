@@ -1,0 +1,85 @@
+{
+  "blocks": [
+    {
+      "anchor": "THƯ MỜI",
+      "align": "center",
+      "lines": 1,
+      "size": "larger"
+    },
+    {
+      "anchor": "Tham dự",
+      "align": "center",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Kính gửi: Ông/Bà",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "trân trọng kính mời",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Thông tin sự kiện",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Thời gian: , ngày",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Địa điểm:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Trang phục:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Chương trình",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Thời gian"
+    },
+    {
+      "anchor": "Nội dung"
+    },
+    {
+      "anchor": "Đón khách, check-in"
+    },
+    {
+      "anchor": "Phát biểu khai mạc"
+    },
+    {
+      "anchor": "Giao lưu, tiệc nhẹ"
+    },
+    {
+      "anchor": "Sự hiện diện của",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Trân trọng,",
+      "align": "right",
+      "lines": 3,
+      "size": "body"
+    }
+  ]
+}

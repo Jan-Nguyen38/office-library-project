@@ -1,0 +1,166 @@
+{
+  "blocks": [
+    {
+      "anchor": "CỘNG HÒA XÃ HỘI CHỦ",
+      "align": "center",
+      "lines": 2,
+      "size": "body"
+    },
+    {
+      "anchor": "HỢP ĐỒNG LAO ĐỘNG",
+      "align": "center",
+      "lines": 1,
+      "size": "larger"
+    },
+    {
+      "anchor": "Số: / /HĐLĐ",
+      "align": "center",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Căn cứ Bộ luật Lao",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Hôm nay, ngày tháng",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "BÊN A: NGƯỜI SỬ DỤNG",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Tên doanh nghiệp:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Địa chỉ:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Đại diện: - Chức",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "BÊN B: NGƯỜI LAO",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Họ và tên:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Ngày sinh: - Số CCCD:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Địa chỉ thường trú:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Điều 1. Thời hạn",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Loại hợp đồng: Xác",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Địa điểm làm việc:",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Chức danh chuyên",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Điều 2. Lương và",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Hình thức trả"
+    },
+    {
+      "anchor": "Mức lương chính"
+    },
+    {
+      "anchor": "đồng/tháng"
+    },
+    {
+      "anchor": "Chuyển khoản"
+    },
+    {
+      "anchor": "Phụ cấp"
+    },
+    {
+      "anchor": "đồng/tháng"
+    },
+    {
+      "anchor": "Chuyển khoản"
+    },
+    {
+      "anchor": "Thưởng"
+    },
+    {
+      "anchor": "Theo quy chế công"
+    },
+    {
+      "anchor": "Chuyển khoản"
+    },
+    {
+      "anchor": "Điều 3. Quyền và",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "Hai bên cam kết thực",
+      "align": "left",
+      "lines": 1,
+      "size": "body"
+    },
+    {
+      "anchor": "NGƯỜI LAO ĐỘNG"
+    },
+    {
+      "anchor": "NGƯỜI SỬ DỤNG LAO"
+    },
+    {
+      "anchor": "(Ký, ghi rõ họ tên)"
+    },
+    {
+      "anchor": "(Ký tên, đóng dấu)"
+    }
+  ]
+}

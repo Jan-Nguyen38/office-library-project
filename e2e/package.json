@@ -1,0 +1,15 @@
+{
+  "name": "e2e",
+  "private": true,
+  "description": "Playwright end-to-end tests against the running frontend (:3000) and backend (:8080)",
+  "scripts": {
+    "test": "playwright test",
+    "test:scan": "playwright test scan-ocr",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}

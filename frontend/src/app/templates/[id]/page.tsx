@@ -1,4 +1,5 @@
-import { ApiError, sendRequest } from '@/utils/api';
+import { ApiError } from '@/utils/api';
+import { serverRequest } from '@/utils/api.server';
 import { ITemplate } from '@/types';
 import { notFound } from 'next/navigation';
 import { TemplatePreview } from '@/components/template-preview';
@@ -7,8 +8,8 @@ export default async function TemplatePage({ params }: { params: { id: string } 
     let html:string;
     try {
         [template, { html }] = await Promise.all([
-            sendRequest<ITemplate>(`/templates/${params.id}`),
-            sendRequest<{ html: string }>(`/templates/${params.id}/content`)
+            serverRequest<ITemplate>(`/templates/${params.id}`),
+            serverRequest<{ html: string }>(`/templates/${params.id}/content`)
         ]);
        
     } catch (error) {

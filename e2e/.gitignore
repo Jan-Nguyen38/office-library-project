@@ -1,0 +1,7 @@
+node_modules/
+.auth/
+test-results/
+playwright-report/
+# Third-party sample (MISA invoice: logo, tax code): not committed, rebuilt locally from its PNG with
+#   cd backend && npx ts-node --transpile-only scripts/e2e-invoice-pdf.ts [path/to/02.-Mau-hoa-don-van-tai.png]
+fixtures/02.-Mau-hoa-don-van-tai.pdf

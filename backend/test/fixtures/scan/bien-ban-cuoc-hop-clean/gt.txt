@@ -1,0 +1,32 @@
+[TÊN CÔNG TY] [Tên phòng ban]
+BIÊN BẢN CUỘC HỌP
+V/v: [Chủ đề cuộc họp]
+I. Thời gian, địa điểm
+Thời gian: [giờ] ngày [..]/[..]/[....]
+Địa điểm: [Phòng họp / Link họp trực tuyến]
+II. Thành phần tham dự
+Chủ trì: [Họ và tên] - [Chức vụ]
+Thư ký: [Họ và tên]
+Thành viên: [Danh sách thành viên]
+III. Nội dung cuộc họp
+[Nội dung thảo luận thứ nhất]
+[Nội dung thảo luận thứ hai]
+Ý kiến: [Ý kiến của thành viên]
+IV. Kết luận và phân công
+STT
+Công việc
+Người phụ trách
+Hạn hoàn thành
+1
+[Công việc]
+[Họ tên]
+[Ngày]
+2
+[Công việc]
+[Họ tên]
+[Ngày]
+Cuộc họp kết thúc lúc [giờ] cùng ngày. Biên bản đã được đọc lại cho các thành viên tham dự cùng nghe và thống nhất.
+THƯ KÝ
+CHỦ TRÌ
+(Ký, ghi rõ họ tên)
+(Ký, ghi rõ họ tên)

@@ -1,0 +1,31 @@
+[TÊN CÔNG TY] [Địa chỉ] - [Số điện thoại] - [Email]
+BẢNG BÁO GIÁ
+Số: BG-[....] - Ngày: [..]/[..]/[....]
+Kính gửi: [Tên khách hàng]
+Cảm ơn Quý khách đã quan tâm đến sản phẩm, dịch vụ của chúng tôi. Chúng tôi trân trọng gửi đến Quý khách bảng báo giá như sau:
+STT
+Hạng mục
+Đơn vị
+Số lượng
+Đơn giá (VNĐ)
+Thành tiền (VNĐ)
+1
+[Tên sản phẩm/dịch vụ]
+Gói
+1
+[..]
+[..]
+2
+[Tên sản phẩm/dịch vụ]
+Tháng
+12
+[..]
+[..]
+Tổng cộng (chưa VAT)
+[..]
+Điều khoản
+Báo giá có hiệu lực trong 30 ngày kể từ ngày phát hành.
+Thanh toán: [50% khi ký hợp đồng, 50% khi nghiệm thu].
+Thời gian triển khai: [..] ngày làm việc.
+Mọi thắc mắc xin liên hệ: [Người liên hệ] - [Số điện thoại].
+ĐẠI DIỆN CÔNG TY (Ký tên, đóng dấu)
