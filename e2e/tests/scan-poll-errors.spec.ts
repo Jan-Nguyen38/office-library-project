@@ -59,7 +59,8 @@ test.describe('Scan polling errors', () => {
   // Criterion 1: one transient error (502 or dropped connection) does not delete the draft
   for (const [label, first] of [['502', BAD_GATEWAY], ['network error', 'abort']] as const) {
     test(`one ${label} then processing then ready: no DELETE, review opens`, async ({ page }) => {
-      const calls = await mockScan(page, [first, 'processing', 'ready']);
+      // Extra processing polls leave ~3.5 s to check the processing UI before review opens
+      const calls = await mockScan(page, [first, 'processing', 'processing', 'processing', 'ready']);
       await startUpload(page);
       await expect.poll(() => calls.polls, { timeout: POLL_WAIT_MS }).toBeGreaterThanOrEqual(2); // a poll cycle has passed since the error
       await expect(page.getByRole('button', { name: 'Hủy' })).toBeVisible();
