@@ -34,5 +34,7 @@ backend/storage/scan-drafts/
 # Scan corpus work files: rendered/real scan images and the anonymisation map (personal data, never committed)
 backend/storage/scan-corpus/
 
+# Personal VS Code debug configuration
+.vscode/launch.json
 # Feature specs: kept locally, not on GitHub (docs/agents/ stays tracked, AGENTS.md links to it)
 docs/specs/
