@@ -1,7 +1,7 @@
 'use client';
 
 import { IScanDraft } from "@/types";
-import { fetchWithSession, sendRequest } from "@/utils/api";
+import { ApiError, fetchWithSession, sendRequest } from "@/utils/api";
 import { FilePdfOutlined, InboxOutlined, PlusSquareOutlined, UploadOutlined } from "@ant-design/icons";
 import { Alert, AutoComplete, Button, Col, Form, Image, Input, Modal, Progress, Row, Select, Space, Upload, UploadFile, message } from "antd";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -24,6 +24,7 @@ const MAX_BYTES = 20 * 1024 * 1024;
 const ACCEPT = ".pdf,.jpg,.jpeg,.png";
 const ACCEPT_RE = /\.(pdf|jpe?g|png)$/i;
 const POLL_MS = 1500;
+const MAX_POLL_FAILURES = 20;
 
 interface IMetaValues {
     name: string;
@@ -76,12 +77,16 @@ export default function ScanTemplateForm({ categories }: { categories: string[] 
     useEffect(() => {
         if (!draftId || !processing) return;
         let stop = false;
+        let failures = 0;
         const timer = setInterval(async () => {
             try {
                 const next = await sendRequest<IScanDraft>(`/templates/scan/${draftId}`);
+                failures = 0;
                 if (!stop) setDraft(next);
             } catch (e) {
                 if (stop) return;
+                failures++;
+                if (!(e instanceof ApiError && e.status === 404) && failures < MAX_POLL_FAILURES) return;
                 message.error(e instanceof Error ? e.message : 'Mất kết nối khi chờ nhận dạng');
                 setDraft(null);
             }
