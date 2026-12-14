@@ -178,7 +178,53 @@ Drafts older than 24 hours are deleted (checked hourly). Drafts still processing
 
 Without `OCR_ENGINE` the feature is hidden and `GET /templates/scan/enabled` returns `{ enabled: false }`; nothing else changes.
 
-Tests for this feature run offline on recorded Azure results (`backend/test/fixtures/scan/`, `npm test` in `backend/`). `e2e/` holds Playwright tests that call Azure for real; run them on demand.
+### How it works
+
+```
+Browser                    Next.js /api proxy        NestJS backend                        Azure Document Intelligence
+  POST /templates/scan (file) ──────────────────────▶ validate, reserve a slot, save to disk
+  ◀── 201 { draftId, status: processing } ───────── process() in the background ───────▶ POST …:analyze (one batch of pages)
+  GET /templates/scan/:id every 1.5 s ─────────────▶ read meta (phase, batch)            ◀── 202 + Operation-Location
+  ◀── { phase: ocr | rate_limited | building } ──                                       ──▶ GET Operation-Location (poll)
+                                                     Azure JSON → OcrPage[] → HTML       ◀── succeeded + analyzeResult
+  ◀── { status: ready, result: { html, … } } ────
+  review in the editor next to GET …/:id/source
+  POST /templates/scan/:id/commit ─────────────────▶ HTML → .docx → template, draft deleted
+```
+
+**Engine wiring.** `templates.module.ts` builds the engine from the environment: `OCR_ENGINE=azure` with `AZURE_DI_ENDPOINT` and `AZURE_DI_KEY` creates an `AzureLayoutOcrEngine`; anything missing logs a warning and provides `null`, which hides the feature while the server still boots. The engine is injected through the `OCR_ENGINE` token and everything after it only sees the engine-neutral `OcrEngine.recognize()` and `OcrPage` types (`scan/ocr.types.ts`), so another provider can be added without touching the rest.
+
+**Draft lifecycle** (`scan/scan-drafts.service.ts`).
+- `create()` sniffs the type on the bytes, counts PDF pages, checks the concurrency limit and reserves the slot before any `await`, applies the per-admin rate limit, writes `source.<ext>` and `meta.json` under `storage/scan-drafts/<uuid>/`, then starts `process()` without waiting.
+- `process()` calls the engine with `AbortSignal.any([cancel, timeout(120 s)])`, so cancelling or the timeout stops the HTTP requests at once. Progress from the engine (`phase`, `processedPages`, `currentBatch`, `retryAfterSec`) is copied into `meta`. When OCR finishes: `phase: building`, `buildDraft()`, HTML sanitised, `status: ready`; any error gives `status: failed` with a message safe to show. The slot is released in `finally`.
+- `meta.json` writes are queued per draft and atomic (write `.tmp`, then rename); polls read an in-memory copy, never a half-written file.
+
+**Azure integration** (`scan/azure-layout.engine.ts`), plain REST, no SDK:
+- Model `prebuilt-layout`, API version `2024-11-30`, header `Ocp-Apim-Subscription-Key`.
+- The file is sent as `base64Source` once per batch of `AZURE_DI_PAGES_PER_REQUEST` pages (`pages=1-2`, `3-4`, …): the free F0 tier reads only 2 pages per request. `stringIndexType=utf16CodeUnit` makes Azure's offsets match JavaScript strings.
+- Asynchronous: `POST …/documentModels/prebuilt-layout:analyze` answers `202` with `Operation-Location`; the engine polls that URL, waiting `Retry-After` (at most 5 s), up to 120 times, until `succeeded`.
+- `429`: waits `Retry-After` (at most 30 s) and retries up to 3 times, reporting `rate_limited` with the delay so the page can show it. F0 throttles after about 4 calls in a burst.
+- Errors become Vietnamese messages for the admin (`OcrUserError`): rejected file, file too large for the tier (F0: 4 MB), quota exceeded, analysis failed, too slow. A wrong key or endpoint (401/403) is only logged. The key is never logged.
+
+**From Azure JSON to template HTML.**
+1. `scan/azure-layout.mapper.ts` maps `analyzeResult` to `OcrPage[]`: paragraphs (role `title` → title, `sectionHeading` → heading, page numbers dropped, text inside tables not repeated), tables with spans and header cells, words with confidence. Handwriting (`isHandwritten`, confidence ≥ 0.8, typically a signature) is cut out by offset. Polygons become boxes normalised to the page (images use pixels, PDFs inches), with line tilt and text height; alignment is measured inside the page's content box, not the paper edges. Batch results get their page numbers shifted to the whole file.
+2. `scan/ocr-post-processor.ts` `buildDraft()` turns each page into HTML. The layout rules only read normalised geometry and leave a block unchanged when unsure:
+   - stamp and seal text is removed by its small, tilted lines and reported in `droppedText` (`layout-rules.ts`);
+   - blocks the engine merged are split at alignment changes or capitals-to-normal-text, lines wrapped by the page width are joined;
+   - the Decree 30 signature and recipients block becomes a table, the national name and motto are formatted (`vn-admin-layout.ts`);
+   - side-by-side blocks become borderless layout tables, each cell aligned within its column (`layout-table.ts`);
+   - text height relative to the page's body text picks `h1` / `h2` / paragraph (`size-class.ts`);
+   - `[Label]`, dot leaders and noisy brackets become `[Label]` blanks named from the text before them (`1. Họ và tên (viết hoa):` → `[Họ và tên]`); bullets become `<ul>`.
+   It returns `html`, `lowConfidenceWords` / `lowConfidenceCount` (words with letters below `OCR_LOW_CONFIDENCE`), `suggestedBlanks` and `droppedText`. A draft with no recognised text fails with a clear message.
+3. **Commit:** the reviewed HTML is sanitised, converted to `.docx` (Times New Roman 13 pt) and saved through `TemplatesService.upload`, then the draft is deleted.
+
+**Frontend** (`components/scan-template-form.tsx`, `components/scan-progress.ts`): uploads through `/api`, polls every 1.5 s and animates the progress by phase and batch, opens the result in Tiptap with low-confidence words highlighted, shows the original via `GET /templates/scan/:id/source` (the only response with its own CSP, so the browser can display a PDF), and sends `DELETE` when the admin cancels or leaves the page.
+
+### Testing
+
+- Unit tests cover the mapper, layout rules, the engine (mocked `fetch`, including 429 and polling) and the draft service.
+- The scan corpus (`backend/test/scan-corpus/`) replays 17 recorded Azure results (`backend/test/fixtures/scan/<sample>/analyze.json`) through the mapper and post-processor and fails if any score drops below `baseline.json`. It runs in `npm test` and in `backend-ci`, without calling Azure. After an intended improvement, `npm run scan:baseline` rewrites the baseline.
+- Calls to Azure for real, on demand only (they use quota): `OCR_LIVE_FILE=/path/scan.pdf npm run test:e2e -- scan-templates-live` in `backend/`, and the Playwright tests in `e2e/` (`npm run test:scan`).
 
 ## API
 
