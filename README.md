@@ -80,7 +80,11 @@ Run the backend on a port other than 3000 (e.g. 8080 as above) so it doesn't cla
 
 ### Debugging in VS Code
 
-`.vscode/launch.json` has a **Debug Backend + Frontend** compound configuration that starts both apps.
+`.vscode/launch.json` is not tracked: each developer keeps their own. To start from the full-stack configuration the project used to share (backend under the debugger, then Next.js with Chrome attached), restore it with:
+
+```bash
+git show 6d37ee1:.vscode/launch.json > .vscode/launch.json
+```
 
 ## Project structure
 
