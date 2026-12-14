@@ -33,3 +33,6 @@ backend/storage/scan-drafts/
 
 # Scan corpus work files: rendered/real scan images and the anonymisation map (personal data, never committed)
 backend/storage/scan-corpus/
+
+# Feature specs: kept locally, not on GitHub (docs/agents/ stays tracked, AGENTS.md links to it)
+docs/specs/
