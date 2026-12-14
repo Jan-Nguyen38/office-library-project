@@ -5,11 +5,11 @@
 Dữ kiện: `sendRequest` (`frontend/src/utils/api.ts:57-62`) ném `ApiError` có `status` (HTTP); lỗi mạng ném `TypeError` (không có status). Backend `ScanDraftsService.load` (`backend/src/modules/templates/scan/scan-drafts.service.ts:273-283`) trả 404 "Không tìm thấy bản nháp" khi id sai, không có meta, khác chủ, hoặc đã bị sweep 24 h (dòng 298-300). OCR lỗi thì trả 200 với `status: 'failed'` (dòng 206-214, 301-303); nhánh này đã ổn: poll dừng vì `processing` false, UI hiện Alert "Thử lại / Chọn file khác" (dòng 148-161), không thuộc phạm vi.
 
 ## Tiêu chí chấp nhận (mỗi dòng = ít nhất 1 test)
-- [ ] GET trạng thái trả 502 (hoặc lỗi mạng `route.abort()`) một lần rồi `processing` rồi `ready`: không có request DELETE, UI vẫn ở "đang xử lý" (nút Hủy, thanh tiến độ), cuối cùng mở màn review (nút "Lưu mẫu").
-- [ ] GET trả 404: hiện `message.error` với nội dung server, quay về ô tải file, không còn GET poll nào sau đó.
-- [ ] N = 20 lỗi tạm thời liên tiếp (~30 s với POLL_MS 1500): giữ hành vi cũ, tức hiện `message.error` như code cũ (message của lỗi, hoặc "Mất kết nối khi chờ nhận dạng" khi lỗi không có message), quay về ô tải file, bỏ bản nháp (có DELETE), dừng poll (không thêm GET).
-- [ ] 502, 502, 200 `processing`, 502, 502, 200 `ready`: không DELETE, không báo dừng (poll thành công reset bộ đếm).
-- [ ] Trong lúc đang có lỗi tạm thời, bấm Hủy vẫn gửi DELETE như cũ (không hồi quy FR-13).
+- [x] GET trạng thái trả 502 (hoặc lỗi mạng `route.abort()`) một lần rồi `processing` rồi `ready`: không có request DELETE, UI vẫn ở "đang xử lý" (nút Hủy, thanh tiến độ), cuối cùng mở màn review (nút "Lưu mẫu").
+- [x] GET trả 404: hiện `message.error` với nội dung server, quay về ô tải file, không còn GET poll nào sau đó.
+- [x] N = 20 lỗi tạm thời liên tiếp (~30 s với POLL_MS 1500): giữ hành vi cũ, tức hiện `message.error` như code cũ (message của lỗi, hoặc "Mất kết nối khi chờ nhận dạng" khi lỗi không có message), quay về ô tải file, bỏ bản nháp (có DELETE), dừng poll (không thêm GET).
+- [x] 19×502, 200 `processing`, 19×502, 200 `ready`: không DELETE, đúng 40 GET, mở màn review (poll thành công reset bộ đếm; không reset thì dừng ở lỗi thứ 20).
+- [x] Trong lúc đang có lỗi tạm thời, bấm Hủy vẫn gửi DELETE như cũ (không hồi quy FR-13).
 
 ## Ngoài phạm vi
 Nhánh `failed`; 401 (đã do `fetchWithSession` chuyển về /login); backoff/giãn nhịp poll; thông báo "đang thử kết nối lại"; sửa backend; `discardDraft` khi rời trang.
